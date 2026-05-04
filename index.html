@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WCA ERP COMEX</title>
+  <style>
+    body{font-family:Arial,sans-serif;margin:0;background:#f4f7fb;color:#1b2430}
+    header{background:#0e2a47;color:#fff;padding:16px 24px}
+    main{padding:20px;max-width:1200px;margin:0 auto}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+    .card{background:#fff;border-radius:10px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+    input,select,button{padding:8px;border:1px solid #ccd;border-radius:6px}
+    button{background:#0e2a47;color:#fff;border:none;cursor:pointer}
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{border-bottom:1px solid #eee;padding:8px;text-align:left;font-size:14px}
+    .row{display:flex;gap:8px;flex-wrap:wrap}
+  </style>
+</head>
+<body>
+<header><h1>WCA ERP COMEX (MVP Web)</h1></header>
+<main>
+  <section class="grid">
+    <div class="card"><h3>Clientes</h3><p id="kpi-clientes">0</p></div>
+    <div class="card"><h3>Embarques</h3><p id="kpi-embarques">0</p></div>
+    <div class="card"><h3>A Receber (R$)</h3><p id="kpi-receber">0,00</p></div>
+    <div class="card"><h3>A Pagar (R$)</h3><p id="kpi-pagar">0,00</p></div>
+  </section>
+
+  <section class="card">
+    <h2>Cadastro de Cliente</h2>
+    <div class="row">
+      <input id="clienteNome" placeholder="Nome do cliente"/>
+      <input id="clienteCnpj" placeholder="CNPJ"/>
+      <button onclick="addCliente()">Salvar cliente</button>
+    </div>
+    <table id="clientesTable"><thead><tr><th>Nome</th><th>CNPJ</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="card">
+    <h2>Embarques COMEX</h2>
+    <div class="row">
+      <input id="embarqueCodigo" placeholder="Código"/>
+      <input id="embarqueCliente" placeholder="Cliente"/>
+      <select id="embarqueStatus"><option>Novo</option><option>Em trânsito</option><option>Concluído</option></select>
+      <button onclick="addEmbarque()">Salvar embarque</button>
+    </div>
+    <table id="embarquesTable"><thead><tr><th>Código</th><th>Cliente</th><th>Status</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="card">
+    <h2>Financeiro</h2>
+    <div class="row">
+      <select id="finTipo"><option value="receber">Receber</option><option value="pagar">Pagar</option></select>
+      <input id="finDesc" placeholder="Descrição"/>
+      <input id="finValor" type="number" step="0.01" placeholder="Valor"/>
+      <button onclick="addFinanceiro()">Lançar</button>
+    </div>
+    <table id="finTable"><thead><tr><th>Tipo</th><th>Descrição</th><th>Valor</th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+<script>
+const db = JSON.parse(localStorage.getItem('wca_db')||'{"clientes":[],"embarques":[],"financeiro":[]}');
+function save(){localStorage.setItem('wca_db', JSON.stringify(db)); render();}
+function money(v){return Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2, maximumFractionDigits:2});}
+function addCliente(){const nome=clienteNome.value.trim(); if(!nome) return; db.clientes.push({nome,cnpj:clienteCnpj.value.trim()}); clienteNome.value=''; clienteCnpj.value=''; save();}
+function addEmbarque(){const codigo=embarqueCodigo.value.trim(); if(!codigo) return; db.embarques.push({codigo,cliente:embarqueCliente.value.trim(),status:embarqueStatus.value}); embarqueCodigo.value=''; embarqueCliente.value=''; save();}
+function addFinanceiro(){const desc=finDesc.value.trim(); const valor=parseFloat(finValor.value||0); if(!desc||!valor) return; db.financeiro.push({tipo:finTipo.value,desc,valor}); finDesc.value=''; finValor.value=''; save();}
+function render(){
+  document.querySelector('#clientesTable tbody').innerHTML = db.clientes.map(c=>`<tr><td>${c.nome}</td><td>${c.cnpj||''}</td></tr>`).join('');
+  document.querySelector('#embarquesTable tbody').innerHTML = db.embarques.map(e=>`<tr><td>${e.codigo}</td><td>${e.cliente||''}</td><td>${e.status}</td></tr>`).join('');
+  document.querySelector('#finTable tbody').innerHTML = db.financeiro.map(f=>`<tr><td>${f.tipo}</td><td>${f.desc}</td><td>${money(f.valor)}</td></tr>`).join('');
+  const rec = db.financeiro.filter(f=>f.tipo==='receber').reduce((a,b)=>a+b.valor,0);
+  const pag = db.financeiro.filter(f=>f.tipo==='pagar').reduce((a,b)=>a+b.valor,0);
+  kpiClientes.textContent = db.clientes.length;
+  kpiEmbarques.textContent = db.embarques.length;
+  kpiReceber.textContent = money(rec);
+  kpiPagar.textContent = money(pag);
+}
+const kpiClientes=document.getElementById('kpi-clientes');
+const kpiEmbarques=document.getElementById('kpi-embarques');
+const kpiReceber=document.getElementById('kpi-receber');
+const kpiPagar=document.getElementById('kpi-pagar');
+render();
+</script>
+</body>
+</html>
