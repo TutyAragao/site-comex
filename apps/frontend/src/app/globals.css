@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+@import '@wca/ui/styles.css';
+
+/* Packages do monorepo ficam fora da raiz do app e symlinkados em node_modules,
+   então o Tailwind não os escaneia automaticamente */
+@source '../../../../packages/ui/src';
+@source '../../../../packages/hooks/src';
+
+/* Dark mode por classe `.dark` no <html> (alternado pelo ThemeToggle) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Mapeia os design tokens do @wca/ui para utilitários Tailwind */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

@@ -1,0 +1,4 @@
+{
+  "extends": "@wca/config/tsconfig/library.json",
+  "include": ["src"]
+}

@@ -1,0 +1,52 @@
+// ============================================================================
+// WCA CONNECT — Schema Prisma (fonte única do modelo de dados)
+//
+// Convenções (ver /docs/03-database.md):
+//   - Tabelas em snake_case via @@map; campos em camelCase com @map.
+//   - Toda entidade de negócio possui: id (uuid), createdAt, updatedAt,
+//     deletedAt (soft delete).
+//   - Alterações de dados relevantes geram registro em audit_logs.
+//
+// Fase 1 contém apenas a infraestrutura de auditoria. As entidades de
+// negócio (User, Company, Lead, Shipment, ...) entram nas fases 2+.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Ação registrada na trilha de auditoria.
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  EXPORT
+}
+
+/// Trilha de auditoria imutável — exigência de LGPD e compliance.
+/// `actorId` referenciará User a partir da Fase 2 (mantido como uuid solto
+/// até lá para não criar dependência circular de migrations).
+model AuditLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  actorId    String?     @map("actor_id") @db.Uuid
+  action     AuditAction
+  entityType String      @map("entity_type")
+  entityId   String?     @map("entity_id")
+  /// Snapshot das mudanças: { before, after }
+  changes    Json?
+  ipAddress  String?     @map("ip_address")
+  userAgent  String?     @map("user_agent")
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

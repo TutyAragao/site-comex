@@ -1,0 +1,23 @@
+{
+  "name": "@wca/hooks",
+  "version": "0.1.0",
+  "private": true,
+  "description": "React hooks compartilhados do WCA Connect (consumidos como fonte TS via transpilePackages)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@wca/config": "workspace:*",
+    "eslint": "^9.30.0",
+    "typescript": "^5.9.0"
+  }
+}

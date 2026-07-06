@@ -1,0 +1,7 @@
+{
+  "extends": "@wca/config/tsconfig/nextjs.json",
+  "compilerOptions": {
+    "jsx": "react-jsx"
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@wca/config",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Configurações compartilhadas do monorepo WCA Connect (tsconfig, eslint)",
+  "files": [
+    "tsconfig",
+    "eslint"
+  ],
+  "exports": {
+    "./tsconfig/*": "./tsconfig/*",
+    "./eslint/base": "./eslint/base.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.30.0",
+    "eslint": "^9.30.0",
+    "eslint-config-prettier": "^10.1.0",
+    "typescript-eslint": "^8.35.0"
+  }
+}
