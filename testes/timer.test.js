@@ -81,8 +81,10 @@ function check(nome, real, esperado) {
   // --- jogadores, rebuys, stack medio e premiacao ---
   for (let i = 0; i < 8; i++) await page.click('#entMais');   // 8 entradas (e 8 jogadores)
   for (let i = 0; i < 3; i++) {
-    page.once('dialog', d => d.accept());                     // rebuy fora da janela pede confirmacao
-    await page.click('#rebMais');
+    await page.click('#rebMais');                             // rebuy fora da janela pede confirmacao
+    await page.waitForSelector('#modalConfirma.aberto');
+    await page.click('#confirmaSim');
+    await page.waitForSelector('#modalConfirma', { state: 'hidden' });
   }
   check('entradas', await page.textContent('#vEntradas'), '8');
   check('jogadores', await page.textContent('#vJogadores'), '8');
@@ -147,6 +149,80 @@ function check(nome, real, esperado) {
   check('blind final', await page.textContent('#bb'), '3.000');
   check('zera no fim', await T(), '00:00');
   check('botao mostra fim', await page.textContent('#btnPlay'), 'Fim');
+
+  // ------------------------------------------------------------------
+  // Publicada, a pagina roda dentro de um iframe com sandbox sem
+  // 'allow-modals' — ali o navegador ignora window.confirm() e devolve
+  // false, entao o botao Zerar simplesmente nao fazia nada. Estes testes
+  // rodam no mesmo cenario para travar a regressao.
+  // ------------------------------------------------------------------
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const pathMod = require('node:path');
+  const harness = pathMod.join(os.tmpdir(), 'relogio-sandbox.html');
+  fs.writeFileSync(harness,
+    `<iframe sandbox="allow-scripts allow-same-origin" src="file://${path}"
+             style="width:1200px;height:760px;border:0"></iframe>`);
+
+  const pSand = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errosSand = [];
+  pSand.on('pageerror', e => errosSand.push('pageerror: ' + e.message));
+  pSand.on('dialog', async d => { errosSand.push('dialog nativo vazou: ' + d.type()); await d.dismiss(); });
+  await pSand.goto('file://' + harness);
+  const fr = pSand.frameLocator('iframe');
+  const jog = () => fr.locator('#vJogadores').textContent();
+  const confirmaVisivel = () => fr.locator('#modalConfirma').isVisible();
+
+  await fr.locator('#jogMais').click();
+  await fr.locator('#jogMais').click();
+  await fr.locator('#btnZerar').click();
+  await pSand.waitForTimeout(250);
+  check('sandbox: Zerar abre a confirmacao propria', await confirmaVisivel(), 'true');
+
+  await fr.locator('#confirmaNao').click();
+  await pSand.waitForTimeout(150);
+  check('sandbox: Cancelar preserva os dados', await jog(), '2');
+
+  await fr.locator('#btnZerar').click();
+  await pSand.waitForTimeout(250);
+  await fr.locator('#confirmaSim').click();
+  await pSand.waitForTimeout(250);
+  check('sandbox: Confirmar zera de verdade', await jog(), '0');
+  check('sandbox: modal fecha ao confirmar', await confirmaVisivel(), 'false');
+
+  // Escape e clique no fundo precisam resolver a promessa, senao a proxima
+  // confirmacao ficaria pendurada e o botao voltaria a "nao funcionar"
+  await fr.locator('#jogMais').click();
+  await fr.locator('#btnZerar').click();
+  await pSand.waitForTimeout(250);
+  await pSand.keyboard.press('Escape');
+  await pSand.waitForTimeout(150);
+  check('sandbox: Escape cancela', await jog(), '1');
+
+  await fr.locator('#btnZerar').click();
+  await pSand.waitForTimeout(250);
+  await fr.locator('#modalConfirma').click({ position: { x: 5, y: 5 } });
+  await pSand.waitForTimeout(150);
+  check('sandbox: clique no fundo cancela', await jog(), '1');
+
+  // o foco fica em Cancelar: Espaco e o atalho de play/pause e nao pode
+  // acabar confirmando um reset por reflexo
+  await fr.locator('#btnZerar').click();
+  await pSand.waitForTimeout(250);
+  await pSand.keyboard.press(' ');
+  await pSand.waitForTimeout(250);
+  check('sandbox: Espaco nao zera o torneio', await jog(), '1');
+  check('sandbox: Espaco nao inicia o relogio com o modal aberto',
+        await fr.locator('#btnPlay').textContent(), 'Iniciar');
+
+  await fr.locator('#btnZerar').click();
+  await pSand.waitForTimeout(250);
+  await fr.locator('#confirmaSim').click();
+  await pSand.waitForTimeout(250);
+  check('sandbox: reabre normal apos varios cancelamentos', await jog(), '0');
+
+  erros.push(...errosSand);
+  fs.unlinkSync(harness);
 
   await browser.close();
 

@@ -143,6 +143,8 @@
   .btn.icone{padding:11px 13px;font-size:15px}
   .btn.discreto{background:transparent;color:var(--txt-dim)}
   .btn.discreto:hover{color:var(--txt)}
+  .btn.perigo{background:var(--vermelho);border-color:var(--vermelho);color:#150404;font-weight:800}
+  .btn.perigo:hover{background:#ff6b5e;border-color:#ff6b5e}
 
   /* ---------- painel de números ---------- */
   .painel{
@@ -485,6 +487,21 @@
   </div>
 </div>
 
+<!-- ============ MODAL CONFIRMA ============ -->
+<!-- Substitui window.confirm(): a página roda dentro de um iframe com sandbox
+     sem 'allow-modals', onde as caixas nativas são simplesmente ignoradas. -->
+<div class="fundo" id="modalConfirma">
+  <div class="modal" style="width:min(430px,100%)" role="alertdialog" aria-modal="true"
+       aria-labelledby="confirmaTitulo" aria-describedby="confirmaTexto">
+    <header><h2 id="confirmaTitulo">Confirmar</h2></header>
+    <div class="corpo"><p class="dica" id="confirmaTexto" style="margin:0;font-size:14px"></p></div>
+    <div class="rodape">
+      <button class="btn" id="confirmaNao">Cancelar</button>
+      <button class="btn perigo" id="confirmaSim">Confirmar</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -666,8 +683,10 @@ function ajustar(ms){
   ultimoAlerta = null;
   desenhar(); salvar();
 }
-function zerar(){
-  if(!confirm('Zerar o relógio, os jogadores e os rebuys? A estrutura e os valores são mantidos.')) return;
+async function zerar(){
+  const ok = await confirmar(
+    'Zerar o relógio, os jogadores e os rebuys? A estrutura e os valores são mantidos.', 'Zerar');
+  if(!ok) return;
   S.indice = 0; S.rodando = false; S.fimEm = null; S.restanteMs = duracaoMs(0);
   S.jogadores = 0; S.entradas = 0; S.rebuys = 0;
   ultimoAlerta = null; ultimoIndiceSoado = null;
@@ -1093,13 +1112,40 @@ function abrir(id){
   if(id === 'modalEstrutura') desenharEstrutura();
   if(id === 'modalConfig'){ preencherConfig(); desenharFichas(); }
 }
-function fechar(id){ $(id).classList.remove('aberto'); }
+function fechar(id){
+  $(id).classList.remove('aberto');
+  if(id === 'modalConfirma') encerrarConfirma(false);
+}
 document.querySelectorAll('[data-fechar]').forEach(b => {
-  b.onclick = () => b.closest('.fundo').classList.remove('aberto');
+  b.onclick = () => fechar(b.closest('.fundo').id);
 });
 document.querySelectorAll('.fundo').forEach(f => {
-  f.addEventListener('mousedown', ev => { if(ev.target === f) f.classList.remove('aberto'); });
+  f.addEventListener('mousedown', ev => { if(ev.target === f) fechar(f.id); });
 });
+
+/* ---------------- confirmação própria ----------------
+   window.confirm() não serve aqui: publicada, a página roda dentro de um
+   iframe com sandbox sem 'allow-modals', e o navegador ignora a chamada
+   devolvendo false — o clique parecia não fazer nada. Esta versão é uma
+   Promise e funciona igual em qualquer lugar. */
+let resolvedorConfirma = null;
+function encerrarConfirma(valor){
+  const r = resolvedorConfirma;
+  resolvedorConfirma = null;
+  if(r) r(valor);
+}
+function confirmar(texto, rotuloOk){
+  encerrarConfirma(false);                    // nunca deixa uma pendente pra trás
+  $('confirmaTexto').textContent = texto;
+  $('confirmaSim').textContent = rotuloOk || 'Confirmar';
+  $('modalConfirma').classList.add('aberto');
+  // o foco vai para "Cancelar": Espaço é o atalho de play/pause e, com o foco no
+  // botão destrutivo, o hábito de apertar Espaço apagaria o torneio sem querer.
+  requestAnimationFrame(() => $('confirmaNao').focus());
+  return new Promise(res => { resolvedorConfirma = res; });
+}
+$('confirmaSim').onclick = () => { $('modalConfirma').classList.remove('aberto'); encerrarConfirma(true); };
+$('confirmaNao').onclick = () => fechar('modalConfirma');
 
 function preencherConfig(){
   $('cfgStack').value = C.stackInicial;
@@ -1137,8 +1183,10 @@ $('addIntervalo').onclick = () => {
   E.push({tipo:'intervalo', min:10, nota:'Intervalo'});
   salvar(); desenharEstrutura(); desenhar();
 };
-$('restaurarEstrutura').onclick = () => {
-  if(!confirm('Restaurar a estrutura padrão de 15 níveis? As suas alterações serão perdidas.')) return;
+$('restaurarEstrutura').onclick = async () => {
+  const ok = await confirmar(
+    'Restaurar a estrutura padrão de 15 níveis? As suas alterações serão perdidas.', 'Restaurar');
+  if(!ok) return;
   E = estruturaPadrao();
   if(S.indice >= E.length) S.indice = E.length-1;
   if(!S.rodando) S.restanteMs = duracaoMs(S.indice);
@@ -1154,11 +1202,15 @@ $('jogMais').onclick = () => passo('jogadores', 1, 0);
 $('jogMenos').onclick = () => passo('jogadores', -1, 0);
 $('entMais').onclick = () => { passo('entradas', 1, 0); if(S.jogadores < S.entradas) passo('jogadores', 1, 0); };
 $('entMenos').onclick = () => passo('entradas', -1, 0);
-$('rebMais').onclick = () => {
-  if(!rebuyAberto() && !confirm('O rebuy já está encerrado. Registrar mesmo assim?')) return;
+async function registrarRebuy(){
+  if(!rebuyAberto()){
+    const ok = await confirmar('O rebuy já está encerrado. Registrar mesmo assim?', 'Registrar');
+    if(!ok) return;
+  }
   passo('rebuys', 1, 0);
   aviso('Rebuy registrado — ' + num(C.stackRebuy) + ' fichas');
-};
+}
+$('rebMais').onclick = registrarRebuy;
 $('rebMenos').onclick = () => passo('rebuys', -1, 0);
 
 $('btnSom').onclick = () => {
@@ -1179,12 +1231,15 @@ document.addEventListener('keydown', ev => {
   const alvo = ev.target;
   if(alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA')) return;
   const aberto = document.querySelector('.fundo.aberto');
-  if(ev.key === 'Escape' && aberto){ aberto.classList.remove('aberto'); return; }
+  if(ev.key === 'Escape' && aberto){ fechar(aberto.id); return; }
+  // com a confirmação na tela os atalhos ficam suspensos; Enter/Espaço seguem
+  // valendo para o botão em foco (Cancelar), que é o comportamento nativo
+  if($('modalConfirma').classList.contains('aberto')) return;
   switch(ev.key){
     case ' ': case 'Spacebar': ev.preventDefault(); alternarPlay(); break;
     case 'ArrowRight': ev.preventDefault(); proxima(); break;
     case 'ArrowLeft': ev.preventDefault(); anterior(); break;
-    case 'r': case 'R': $('rebMais').click(); break;
+    case 'r': case 'R': registrarRebuy(); break;
     case 'e': case 'E': if(S.jogadores > 0){ passo('jogadores', -1, 0); aviso('Jogador eliminado — restam ' + S.jogadores); } break;
     case 's': case 'S': $('btnSom').click(); break;
     case 'f': case 'F': telaCheia(); break;
