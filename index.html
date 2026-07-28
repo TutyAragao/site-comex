@@ -4,32 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Relógio de torneio de poker para jogo caseiro: blinds, intervalos, rebuy, stack médio e premiação.">
-<meta name="theme-color" content="#0b1210">
-<title>Relógio de Torneio — Poker</title>
+<meta name="theme-color" content="#0a0806">
+<title>River Club Poker — Relógio de Torneio</title>
 <style>
   :root{
     color-scheme: dark;
-    --bg:#0b1210;
-    --bg-2:#101a17;
-    --card:#15211d;
-    --card-2:#1b2a25;
-    --line:#25352f;
-    --txt:#eaf3ef;
-    --txt-dim:#8fa79d;
-    --verde:#2fbf71;
-    --verde-esc:#1d8a50;
+    --bg:#0a0806;
+    --bg-2:#12100c;
+    --card:#171410;
+    --card-2:#211c15;
+    --line:#3a2f1d;
+    --line-forte:#6b5426;
+    --txt:#f6efe2;
+    --txt-dim:#a9977a;
+    --ouro:#d9a63c;
+    --ouro-claro:#f7dd9c;
+    --ouro-esc:#8a6420;
     --ambar:#f0a935;
-    --vermelho:#e04f4f;
-    --azul:#4f9de0;
+    --vermelho:#c8352f;
     --raio:14px;
-    --sombra:0 10px 30px rgba(0,0,0,.45);
+    --sombra:0 10px 34px rgba(0,0,0,.6);
+    --dourado:linear-gradient(180deg,#f7dd9c 0%,#d9a63c 42%,#a9782a 68%,#f0cd7e 100%);
   }
   *{box-sizing:border-box}
   [hidden]{display:none !important}
   html,body{height:100%}
   body{
     margin:0;
-    background:radial-gradient(120% 90% at 50% 0%, var(--bg-2) 0%, var(--bg) 55%) fixed;
+    background:
+      radial-gradient(90% 60% at 50% -10%, rgba(217,166,60,.16) 0%, rgba(217,166,60,0) 60%),
+      radial-gradient(120% 90% at 50% 0%, var(--bg-2) 0%, var(--bg) 58%) fixed;
     color:var(--txt);
     font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
     -webkit-font-smoothing:antialiased;
@@ -40,32 +44,48 @@
   button{font-family:inherit}
   input,select{font-family:inherit}
 
+  /* texto com o dourado escovado da arte */
+  .ouro{
+    background:var(--dourado);
+    -webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;color:var(--ouro);
+  }
+
   /* ---------- cabeçalho ---------- */
   header{
     display:flex;align-items:center;gap:12px;flex-wrap:wrap;
-    padding:10px clamp(12px,3vw,26px);
+    padding:9px clamp(12px,3vw,26px);
     border-bottom:1px solid var(--line);
-    background:rgba(0,0,0,.2);
+    background:linear-gradient(180deg,rgba(217,166,60,.07),rgba(0,0,0,.35));
   }
-  .marca{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.5px}
-  .naipe{color:var(--verde);font-size:19px;line-height:1}
+  .marca{display:flex;align-items:center;gap:10px;min-width:0}
+  .selo-r{
+    width:34px;height:34px;flex:none;border-radius:50%;
+    border:1.5px solid var(--ouro);
+    display:grid;place-items:center;
+    font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;
+    font-size:19px;line-height:1;color:var(--ouro-claro);
+    background:radial-gradient(circle at 30% 25%,rgba(247,221,156,.22),rgba(0,0,0,.5));
+    box-shadow:0 0 14px rgba(217,166,60,.28), inset 0 0 10px rgba(217,166,60,.14);
+  }
   .titulo-torneio{
     background:none;border:1px solid transparent;color:var(--txt);
     font-size:15px;font-weight:700;padding:5px 8px;border-radius:8px;
+    letter-spacing:1.4px;text-transform:uppercase;
     min-width:120px;max-width:46vw;
   }
   .titulo-torneio:hover{border-color:var(--line)}
-  .titulo-torneio:focus{outline:none;border-color:var(--verde);background:var(--card)}
+  .titulo-torneio:focus{outline:none;border-color:var(--ouro);background:var(--card)}
   .cabecalho-dir{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .selo{
     display:inline-flex;align-items:center;gap:6px;
     padding:5px 11px;border-radius:999px;
-    font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;
+    font-size:12px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;
     border:1px solid var(--line);background:var(--card);color:var(--txt-dim);
     white-space:nowrap;
   }
-  .selo.on{border-color:rgba(47,191,113,.5);background:rgba(47,191,113,.14);color:var(--verde)}
-  .selo.off{border-color:rgba(224,79,79,.4);background:rgba(224,79,79,.1);color:#f0a0a0}
+  .selo.on{border-color:rgba(217,166,60,.55);background:rgba(217,166,60,.14);color:var(--ouro-claro)}
+  .selo.off{border-color:rgba(200,53,47,.45);background:rgba(200,53,47,.12);color:#e79a95}
   .selo .ponto{width:7px;height:7px;border-radius:50%;background:currentColor}
 
   /* ---------- relógio ---------- */
@@ -75,51 +95,74 @@
     text-align:center;position:relative;
   }
   .etapa{
-    font-size:clamp(13px,2.1vw,17px);font-weight:700;letter-spacing:3px;text-transform:uppercase;
+    font-size:clamp(13px,2.1vw,17px);font-weight:800;letter-spacing:5px;text-transform:uppercase;
     color:var(--txt-dim);
+    display:flex;align-items:center;gap:12px;
   }
-  .etapa b{color:var(--verde)}
+  /* filetes dourados dos dois lados, como o "— EDIÇÃO —" da arte */
+  .etapa::before,.etapa::after{
+    content:"";width:clamp(22px,6vw,64px);height:1px;
+    background:linear-gradient(90deg,transparent,var(--ouro));
+  }
+  .etapa::after{background:linear-gradient(90deg,var(--ouro),transparent)}
+  .etapa b{color:var(--ouro-claro)}
   .tempo{
     font-variant-numeric:tabular-nums;font-feature-settings:"tnum";
-    font-size:clamp(76px,20vw,230px);
+    font-size:clamp(88px,26vw,230px);
     line-height:.86;font-weight:800;letter-spacing:-.03em;
     margin:0;
-    text-shadow:0 6px 40px rgba(47,191,113,.15);
+    text-shadow:0 0 60px rgba(217,166,60,.3), 0 6px 26px rgba(0,0,0,.6);
   }
-  .tempo.alerta{color:var(--ambar);text-shadow:0 6px 40px rgba(240,169,53,.2)}
-  .tempo.critico{color:var(--vermelho);animation:pulsa 1s ease-in-out infinite;text-shadow:0 6px 40px rgba(224,79,79,.25)}
-  .tempo.pausado{color:var(--txt-dim);opacity:.65}
+  .tempo.alerta{color:var(--ambar);text-shadow:0 0 60px rgba(240,169,53,.4), 0 6px 26px rgba(0,0,0,.6)}
+  .tempo.critico{color:#ff5348;animation:pulsa 1s ease-in-out infinite;text-shadow:0 0 60px rgba(200,53,47,.5), 0 6px 26px rgba(0,0,0,.6)}
+  /* pausado só perde brilho: trocar a cor por cinza deixava o painel morto */
+  .tempo.pausado{opacity:.68;text-shadow:0 0 40px rgba(217,166,60,.16), 0 6px 26px rgba(0,0,0,.6)}
   @keyframes pulsa{50%{opacity:.45}}
   @media (prefers-reduced-motion:reduce){.tempo.critico{animation:none}}
 
   .barra{
     width:min(760px,92vw);height:7px;border-radius:99px;background:var(--card-2);overflow:hidden;
+    border:1px solid var(--line);
   }
-  .barra>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--verde-esc),var(--verde));transition:width .25s linear}
-  .barra.alerta>i{background:linear-gradient(90deg,#b57616,var(--ambar))}
-  .barra.critico>i{background:linear-gradient(90deg,#9c2f2f,var(--vermelho))}
+  .barra>i{
+    display:block;height:100%;width:0;transition:width .25s linear;
+    background:linear-gradient(90deg,var(--ouro-esc),var(--ouro) 55%,var(--ouro-claro));
+    box-shadow:0 0 14px rgba(217,166,60,.55);
+  }
+  .barra.alerta>i{background:linear-gradient(90deg,#b57616,var(--ambar));box-shadow:0 0 14px rgba(240,169,53,.55)}
+  .barra.critico>i{background:linear-gradient(90deg,#8c211c,#ff5348);box-shadow:0 0 14px rgba(200,53,47,.6)}
 
   .blinds{display:flex;align-items:baseline;justify-content:center;gap:clamp(10px,2vw,22px);flex-wrap:wrap}
-  .blinds .rotulo{font-size:clamp(11px,1.4vw,14px);letter-spacing:2.5px;text-transform:uppercase;color:var(--txt-dim)}
+  .blinds .rotulo{font-size:clamp(11px,1.4vw,14px);letter-spacing:3px;text-transform:uppercase;color:var(--txt-dim);font-weight:700}
   .blinds .valor{
     font-size:clamp(34px,7vw,72px);font-weight:800;line-height:1;
     font-variant-numeric:tabular-nums;
   }
   .blinds .ante{font-size:clamp(15px,2.4vw,26px);color:var(--ambar);font-weight:700}
   .blinds .separador{
-    font-size:clamp(28px,5vw,56px);font-weight:300;color:var(--txt-dim);line-height:1;
+    font-size:clamp(28px,5vw,56px);font-weight:300;color:var(--ouro);line-height:1;
     transform:translateY(-2px);
   }
 
   .intervalo-nota{
     max-width:min(820px,92vw);
     font-size:clamp(15px,2.4vw,25px);line-height:1.35;font-weight:600;
-    color:var(--ambar);
-    background:rgba(240,169,53,.08);border:1px solid rgba(240,169,53,.28);
+    color:var(--ouro-claro);
+    background:rgba(217,166,60,.09);border:1px solid rgba(217,166,60,.32);
     padding:12px 18px;border-radius:var(--raio);
   }
-  .proximo{font-size:clamp(12px,1.6vw,16px);color:var(--txt-dim)}
-  .proximo b{color:var(--txt);font-weight:700}
+  .proximo{font-size:clamp(12px,1.6vw,16px);color:var(--txt-dim);letter-spacing:.6px}
+  .proximo b{color:var(--ouro-claro);font-weight:700}
+
+  /* assinatura da casa, no rodapé da tela do relógio */
+  .lema{
+    font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;
+    font-size:clamp(12px,1.8vw,17px);letter-spacing:1.5px;
+    display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+    padding:0 12px 8px;text-align:center;
+  }
+  .lema .naipe-p{font-style:normal;font-size:.9em;color:var(--ouro)}
+  .lema .naipe-v{font-style:normal;font-size:.9em;color:var(--vermelho)}
 
   /* ---------- controles ---------- */
   .controles{
@@ -133,13 +176,14 @@
     cursor:pointer;transition:background .15s,border-color .15s,transform .06s;
     white-space:nowrap;
   }
-  .btn:hover{background:var(--card-2);border-color:#33473f}
+  .btn:hover{background:var(--card-2);border-color:var(--line-forte)}
   .btn:active{transform:translateY(1px)}
   .btn.principal{
-    background:var(--verde);border-color:var(--verde);color:#06120c;font-weight:800;
-    min-width:150px;font-size:15px;padding:13px 22px;
+    background:var(--dourado);border-color:var(--ouro-claro);color:#1a1206;font-weight:800;
+    min-width:150px;font-size:15px;padding:13px 22px;letter-spacing:1.2px;text-transform:uppercase;
+    box-shadow:0 4px 18px rgba(217,166,60,.3);
   }
-  .btn.principal:hover{background:#3ad07e;border-color:#3ad07e}
+  .btn.principal:hover{filter:brightness(1.08)}
   .btn.icone{padding:11px 13px;font-size:15px}
   .btn.discreto{background:transparent;color:var(--txt-dim)}
   .btn.discreto:hover{color:var(--txt)}
@@ -150,11 +194,11 @@
   .painel{
     display:grid;gap:1px;background:var(--line);
     grid-template-columns:repeat(auto-fit,minmax(132px,1fr));
-    border-top:1px solid var(--line);
+    border-top:1px solid var(--line-forte);
   }
   .caixa{background:var(--bg-2);padding:11px 14px;display:flex;flex-direction:column;gap:3px;min-width:0}
-  .caixa .k{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--txt-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .caixa .v{font-size:clamp(17px,2.4vw,23px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+  .caixa .k{font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--txt-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .caixa .v{font-size:clamp(17px,2.4vw,23px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--ouro-claro)}
   .caixa .s{font-size:11px;color:var(--txt-dim)}
   .caixa.acao{cursor:pointer}
   .caixa.acao:hover{background:var(--card)}
@@ -175,11 +219,14 @@
   }
   .fundo.aberto{display:flex}
   .modal{
-    background:var(--bg-2);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sombra);
+    background:var(--bg-2);border:1px solid var(--line-forte);border-radius:16px;box-shadow:var(--sombra);
     width:min(900px,100%);max-height:92dvh;display:flex;flex-direction:column;overflow:hidden;
   }
-  .modal header{background:none;border-bottom:1px solid var(--line);padding:14px 18px}
-  .modal h2{margin:0;font-size:17px;font-weight:700}
+  .modal header{
+    background:linear-gradient(180deg,rgba(217,166,60,.1),transparent);
+    border-bottom:1px solid var(--line);padding:14px 18px;
+  }
+  .modal h2{margin:0;font-size:16px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--ouro-claro)}
   .modal .corpo{padding:16px 18px;overflow:auto;flex:1}
   .modal .rodape{
     padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;
@@ -199,7 +246,10 @@
     width:100%;background:var(--card);border:1px solid var(--line);color:var(--txt);
     padding:7px 8px;border-radius:8px;font-size:13px;font-variant-numeric:tabular-nums;
   }
-  .cel:focus{outline:none;border-color:var(--verde)}
+  .cel:focus{outline:none;border-color:var(--ouro)}
+  input[type=range]{
+    width:100%;accent-color:var(--ouro);background:transparent;height:26px;cursor:pointer;
+  }
   .cel.texto{font-variant-numeric:normal}
   .num-nivel{
     font-weight:800;font-size:13px;color:var(--txt-dim);text-align:center;white-space:nowrap;
@@ -217,7 +267,7 @@
   .campo label{font-size:11px;letter-spacing:1.1px;text-transform:uppercase;color:var(--txt-dim);font-weight:700}
   .campo .cel{width:100%}
   h3.secao{
-    font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--verde);
+    font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--ouro);
     margin:22px 0 10px;padding-bottom:7px;border-bottom:1px solid var(--line);font-weight:700;
   }
   h3.secao:first-child{margin-top:0}
@@ -235,14 +285,14 @@
     margin-top:11px;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;
     border:1px solid var(--line);background:var(--card);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
   }
-  .soma.ok{border-color:rgba(47,191,113,.45);background:rgba(47,191,113,.1);color:var(--verde)}
+  .soma.ok{border-color:rgba(217,166,60,.5);background:rgba(217,166,60,.11);color:var(--ouro-claro)}
   .soma.erro{border-color:rgba(240,169,53,.45);background:rgba(240,169,53,.1);color:var(--ambar)}
   .lista-premios{display:flex;flex-direction:column;gap:6px}
   .premio{
     display:flex;justify-content:space-between;align-items:center;gap:12px;
     padding:9px 13px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px;
   }
-  .premio:first-child{border-color:rgba(47,191,113,.4);background:rgba(47,191,113,.09)}
+  .premio:first-child{border-color:rgba(217,166,60,.5);background:rgba(217,166,60,.11)}
   .premio .pos{font-weight:700}
   .premio .val{font-weight:800;font-variant-numeric:tabular-nums}
   .aviso{
@@ -251,6 +301,16 @@
     padding:9px 12px;border-radius:10px;
   }
   .aviso:empty{display:none}
+  /* alarme visual da virada de blind, junto com o sonoro */
+  #flash{
+    position:fixed;inset:0;pointer-events:none;z-index:70;
+    border:0 solid var(--ouro);opacity:0;
+    box-shadow:inset 0 0 120px rgba(217,166,60,.75);
+  }
+  #flash.bate{animation:bateFlash .5s ease-out 6}
+  @keyframes bateFlash{0%{opacity:0}22%{opacity:1}100%{opacity:0}}
+  @media (prefers-reduced-motion:reduce){#flash.bate{animation:none}}
+
   .toast{
     position:fixed;left:50%;bottom:22px;transform:translate(-50%,240%);opacity:0;visibility:hidden;
     background:var(--card-2);border:1px solid var(--line);color:var(--txt);
@@ -261,6 +321,14 @@
     pointer-events:none;      /* nunca pode roubar o clique dos controles */
   }
   .toast.visivel{transform:translate(-50%,0);opacity:1;visibility:visible}
+  .regras{display:flex;flex-direction:column;gap:7px}
+  .regra{
+    display:flex;gap:10px;align-items:flex-start;
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:10px 13px;font-size:13px;line-height:1.5;color:var(--txt-dim);
+  }
+  .regra b{color:var(--txt)}
+  .regra .marc{color:var(--ouro);flex:none;line-height:1.5}
   .atalhos{
     font-size:12px;color:var(--txt-dim);line-height:1.9;
   }
@@ -269,7 +337,7 @@
     padding:1px 6px;font-size:11px;font-family:inherit;color:var(--txt);
   }
   @media (max-width:640px){
-    .titulo-torneio{max-width:38vw}
+    .titulo-torneio{max-width:52vw;font-size:14px}
     .controles{gap:6px}
     .btn{padding:9px 12px;font-size:13px}
     .btn.principal{min-width:112px;font-size:14px;padding:11px 16px}
@@ -287,8 +355,9 @@
 <body>
 
 <header>
-  <div class="marca"><span class="naipe">&spades;&hearts;</span>
-    <input id="tituloTorneio" class="titulo-torneio" value="Torneio da Casa" aria-label="Nome do torneio" maxlength="40">
+  <div class="marca">
+    <span class="selo-r" aria-hidden="true">R</span>
+    <input id="tituloTorneio" class="titulo-torneio" value="River Club Poker" aria-label="Nome do torneio" maxlength="40">
   </div>
   <div class="cabecalho-dir">
     <span class="selo opcional" id="seloTempo" title="Tempo total de jogo">00:00:00</span>
@@ -313,6 +382,12 @@
 
   <div class="proximo" id="proximo"></div>
 </main>
+
+<div class="lema">
+  <span class="naipe-p">&spades;</span><span class="naipe-v">&hearts;</span>
+  <span class="ouro">Joga, se diverte e respeita!</span>
+  <span class="naipe-v">&diams;</span><span class="naipe-p">&clubs;</span>
+</div>
 
 <div class="controles">
   <button class="btn icone" id="btnAnterior" title="Nível anterior (&larr;)">&#9664;&#9664;</button>
@@ -441,10 +516,36 @@
           <input class="cel" type="number" id="cfgRebuyAte" min="0" step="1">
         </div>
         <div class="campo">
+          <label for="cfgRebuyPorJog">Re-buy por jogador</label>
+          <input class="cel" type="number" id="cfgRebuyPorJog" min="0" step="1">
+        </div>
+        <div class="campo">
           <label for="cfgAlerta">Alerta sonoro faltando (s)</label>
           <input class="cel" type="number" id="cfgAlerta" min="0" step="5">
         </div>
       </div>
+
+      <h3 class="secao">Alarme da virada de blind</h3>
+      <div class="campos">
+        <div class="campo">
+          <label for="cfgVolume">Volume &mdash; <span id="vVolume">85%</span></label>
+          <input type="range" id="cfgVolume" min="0" max="100" step="5">
+        </div>
+        <div class="campo">
+          <label for="cfgAlarme">Duração do alarme (s)</label>
+          <input class="cel" type="number" id="cfgAlarme" min="1" max="15" step="1">
+        </div>
+        <div class="campo">
+          <label>Conferir antes de começar</label>
+          <button class="btn" id="testarAlarme">&#128266; Tocar o alarme</button>
+        </div>
+      </div>
+      <p class="dica" style="margin:12px 0 0">
+        O alarme toca <b>a cada mudança de blind</b> e repete pelo tempo configurado, com um
+        toque diferente para os intervalos. O celular também vibra e a tela pisca em dourado.
+        <b>Teste o volume antes da primeira mão</b>: o navegador só libera o som depois do
+        primeiro toque na tela, então deixe o aparelho no volume de mídia que você vai usar.
+      </p>
 
       <h3 class="secao">Composição do stack inicial</h3>
       <div class="fichas-grade" id="fichasInicial"></div>
@@ -469,6 +570,17 @@
         Divisão automática pelo número de entradas, arredondada em múltiplos de R$ 5 &mdash; a sobra
         vai para o primeiro lugar. É só uma sugestão, combine na mesa antes de começar.
       </p>
+
+      <h3 class="secao">Regras da casa</h3>
+      <div class="regras">
+        <div class="regra"><span class="marc">&#9733;</span>
+          <b>Regra recreativa:</b> quem levar o pote com <b>7,2 off</b> ganha uma ficha de 25 de cada um.</div>
+        <div class="regra"><span class="marc">&#9670;</span>
+          <b>Re-buy:</b> máximo de <span id="regraRebuy">2</span> por jogador, até o nível
+          <span id="regraNivel">4</span>.</div>
+        <div class="regra"><span class="marc">&#9824;</span>
+          <b>Horário:</b> início pontual. A mesa é nossa &mdash; joga, se diverte e respeita.</div>
+      </div>
 
       <h3 class="secao">Atalhos de teclado</h3>
       <div class="atalhos">
@@ -502,6 +614,7 @@
   </div>
 </div>
 
+<div id="flash" aria-hidden="true"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -535,18 +648,21 @@ function estruturaPadrao(){
 }
 
 const VALORES_FICHA = [1,5,25,50,100];
-const COR_FICHA = {1:'#f2f2f2',5:'#e05a5a',25:'#3ec978',50:'#4f9de0',100:'#2b2b2b'};
+const COR_FICHA = {1:'#f2ede2',5:'#c8352f',25:'#d9a63c',50:'#3f6fb5',100:'#1a1a1a'};
 
 function configPadrao(){
   return {
-    titulo:'Torneio da Casa',
+    titulo:'River Club Poker',
     stackInicial:500,
     stackRebuy:500,
-    buyin:50,
-    rebuy:50,
+    buyin:10,           // valores da arte do River Club
+    rebuy:4,
     rebuyAteNivel:4,
     alertaSeg:60,
     som:true,
+    volume:85,          // 0-100, aplicado a todos os toques
+    alarmeSeg:3,        // por quantos segundos o alarme de virada repete
+    rebuysPorJogador:2, // regra da casa: 2 re-buy máximo por jogador
     // 5x5 + 3x25 + 4x50 + 2x100 = 500
     compInicial:{1:0, 5:5, 25:3, 50:4, 100:2},
     // 2x50 + 4x100 = 500
@@ -728,39 +844,102 @@ function tick(){
   desenhar();
 }
 
-/* ---------------- áudio (sem arquivos externos) ---------------- */
-let ctxAudio = null;
+/* ==========================================================================
+   Áudio — tudo sintetizado, sem arquivo externo.
+
+   A virada de blind precisa ser ouvida numa mesa com gente conversando, então
+   não é um beep: é um alarme que repete por alguns segundos. Cada toque
+   empilha fundamental + oitava + quinta e passa por um compressor, que é o
+   que dá volume de verdade sem estourar na saída.
+   ========================================================================== */
+let ctxAudio = null, saidaAudio = null;
 function destrancarAudio(){
   try{
     if(!ctxAudio){
       const AC = window.AudioContext || window.webkitAudioContext;
-      if(AC) ctxAudio = new AC();
+      if(!AC) return;
+      ctxAudio = new AC();
+      const comp = ctxAudio.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.knee.value = 12;
+      comp.ratio.value = 12; comp.attack.value = .003; comp.release.value = .25;
+      saidaAudio = ctxAudio.createGain();
+      saidaAudio.gain.value = 1;
+      saidaAudio.connect(comp); comp.connect(ctxAudio.destination);
     }
-    if(ctxAudio && ctxAudio.state === 'suspended') ctxAudio.resume();
-  }catch(e){ ctxAudio = null; }
+    if(ctxAudio.state === 'suspended') ctxAudio.resume();
+  }catch(e){ ctxAudio = null; saidaAudio = null; }
 }
-function beep(freq, inicio, dur, vol){
-  if(!ctxAudio) return;
+function volume(){ return Math.max(0, Math.min(100, C.volume)) / 100; }
+
+/* um toque = 3 osciladores afinados no mesmo acorde, com ataque seco */
+function toque(freq, inicio, dur, vol, tipo){
+  if(!ctxAudio || !saidaAudio) return;
   try{
     const t0 = ctxAudio.currentTime + inicio;
-    const osc = ctxAudio.createOscillator();
     const g = ctxAudio.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, t0);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g); g.connect(ctxAudio.destination);
-    osc.start(t0); osc.stop(t0 + dur + 0.05);
+    const pico = Math.max(.0002, vol * volume());
+    g.gain.setValueAtTime(.0001, t0);
+    g.gain.exponentialRampToValueAtTime(pico, t0 + .008);   // ataque curto = mais presente
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    g.connect(saidaAudio);
+    [[1, 1], [2, .5], [1.5, .34]].forEach(([mult, peso]) => {
+      const osc = ctxAudio.createOscillator();
+      const gv = ctxAudio.createGain();
+      osc.type = tipo || 'triangle';
+      osc.frequency.setValueAtTime(freq * mult, t0);
+      gv.gain.value = peso;
+      osc.connect(gv); gv.connect(g);
+      osc.start(t0); osc.stop(t0 + dur + .05);
+    });
   }catch(e){ /* áudio indisponível */ }
 }
-function tocarAviso(){ if(!C.som) return; destrancarAudio(); beep(880, 0, .18, .25); }
+
+function vibrar(padrao){
+  try{ if(navigator.vibrate) navigator.vibrate(padrao); }catch(e){}
+}
+
+/* aviso de "falta pouco": discreto de propósito, para não competir com a virada */
+function tocarAviso(){
+  if(!C.som) return;
+  destrancarAudio();
+  toque(880, 0, .2, .3);
+  toque(880, .28, .2, .3);
+  vibrar([120, 90, 120]);
+}
+
+/* ALARME DE VIRADA DE BLIND — o som que não pode passar despercebido */
 function tocarVirada(){
   if(!C.som) return;
   destrancarAudio();
   const intervalo = ehIntervalo(S.indice);
-  if(intervalo){ beep(660,0,.22,.3); beep(880,.25,.22,.3); beep(1046,.5,.45,.3); }
-  else{ beep(1046,0,.16,.3); beep(1046,.22,.16,.3); beep(1318,.44,.34,.3); }
+  const ciclo = intervalo ? .78 : .5;
+  const ciclos = Math.max(1, Math.round(Math.max(1, C.alarmeSeg) / ciclo));
+  for(let i = 0; i < ciclos; i++){
+    const t = i * ciclo;
+    if(intervalo){
+      // intervalo: sino descendente, mais "pausa para o café" que urgência
+      toque(784, t,        .3, .5);
+      toque(587, t + .26,  .46, .5);
+    }else{
+      // blind novo: duas batidas secas subindo, repetindo
+      toque(988,  t,       .17, .55, 'square');
+      toque(1319, t + .21, .26, .5,  'square');
+    }
+  }
+  vibrar(intervalo ? [300, 150, 300] : [220, 110, 220, 110, 400]);
+  piscarTela();
+}
+
+/* o alarme visual acompanha o sonoro: quem estiver de fone ou no mudo vê */
+let timerFlash = null;
+function piscarTela(){
+  const f = $('flash');
+  if(!f) return;
+  f.classList.remove('bate');
+  void f.offsetWidth;                       // reinicia a animação
+  f.classList.add('bate');
+  clearTimeout(timerFlash);
+  timerFlash = setTimeout(() => f.classList.remove('bate'), 3000);
 }
 
 /* ---------------- wake lock (não deixa a tela apagar) ---------------- */
@@ -779,6 +958,8 @@ function soltarWakeLock(){
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible'){
     if(S.rodando) pedirWakeLock();
+    // o iOS suspende o contexto ao sair da aba: sem isto o alarme volta mudo
+    if(ctxAudio && ctxAudio.state === 'suspended') destrancarAudio();
     tick();
   }
 });
@@ -1153,10 +1334,33 @@ function preencherConfig(){
   $('cfgBuyin').value = C.buyin;
   $('cfgRebuy').value = C.rebuy;
   $('cfgRebuyAte').value = C.rebuyAteNivel;
+  $('cfgRebuyPorJog').value = C.rebuysPorJogador;
   $('cfgAlerta').value = C.alertaSeg;
+  $('cfgVolume').value = C.volume;
+  $('cfgAlarme').value = C.alarmeSeg;
+  $('vVolume').textContent = C.volume + '%';
+  $('regraRebuy').textContent = C.rebuysPorJogador;
+  $('regraNivel').textContent = C.rebuyAteNivel;
 }
+$('cfgVolume').oninput = () => {
+  C.volume = Math.max(0, Math.min(100, Number($('cfgVolume').value) || 0));
+  $('vVolume').textContent = C.volume + '%';
+  salvar();
+};
+// solta o toque só quando o dedo sai do controle, senão vira metralhadora
+$('cfgVolume').onchange = () => { destrancarAudio(); toque(988, 0, .18, .55, 'square'); };
+$('cfgAlarme').oninput = () => {
+  C.alarmeSeg = Math.max(1, Math.min(15, Math.round(Number($('cfgAlarme').value) || 1)));
+  salvar();
+};
+$('testarAlarme').onclick = () => {
+  if(!C.som){ C.som = true; desenhar(); aviso('Som ligado para o teste'); }
+  destrancarAudio();
+  tocarVirada();
+};
 [['cfgStack','stackInicial',1],['cfgStackRebuy','stackRebuy',1],['cfgBuyin','buyin',0],
- ['cfgRebuy','rebuy',0],['cfgRebuyAte','rebuyAteNivel',0],['cfgAlerta','alertaSeg',0]].forEach(([id, chave, minimo]) => {
+ ['cfgRebuy','rebuy',0],['cfgRebuyAte','rebuyAteNivel',0],['cfgAlerta','alertaSeg',0],
+ ['cfgRebuyPorJog','rebuysPorJogador',0]].forEach(([id, chave, minimo]) => {
   $(id).oninput = () => {
     C[chave] = Math.max(minimo, Math.round(Number($(id).value) || 0));
     salvar(); atualizarSomas(); desenhar();
@@ -1202,9 +1406,19 @@ $('jogMais').onclick = () => passo('jogadores', 1, 0);
 $('jogMenos').onclick = () => passo('jogadores', -1, 0);
 $('entMais').onclick = () => { passo('entradas', 1, 0); if(S.jogadores < S.entradas) passo('jogadores', 1, 0); };
 $('entMenos').onclick = () => passo('entradas', -1, 0);
+function limiteRebuys(){
+  return C.rebuysPorJogador > 0 ? S.entradas * C.rebuysPorJogador : Infinity;
+}
 async function registrarRebuy(){
   if(!rebuyAberto()){
     const ok = await confirmar('O rebuy já está encerrado. Registrar mesmo assim?', 'Registrar');
+    if(!ok) return;
+  }
+  if(S.rebuys + 1 > limiteRebuys()){
+    const ok = await confirmar(
+      'A casa permite ' + C.rebuysPorJogador + ' re-buy por jogador — com ' + S.entradas +
+      (S.entradas === 1 ? ' entrada' : ' entradas') + ' isso dá ' + limiteRebuys() +
+      ' no total, que já foram registrados. Registrar assim mesmo?', 'Registrar');
     if(!ok) return;
   }
   passo('rebuys', 1, 0);
@@ -1228,10 +1442,11 @@ function telaCheia(){
 }
 
 document.addEventListener('keydown', ev => {
-  const alvo = ev.target;
-  if(alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA')) return;
+  // Escape fecha o modal mesmo com o foco num campo — é como todo mundo espera
   const aberto = document.querySelector('.fundo.aberto');
   if(ev.key === 'Escape' && aberto){ fechar(aberto.id); return; }
+  const alvo = ev.target;
+  if(alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA')) return;
   // com a confirmação na tela os atalhos ficam suspensos; Enter/Espaço seguem
   // valendo para o botão em foco (Cancelar), que é o comportamento nativo
   if($('modalConfirma').classList.contains('aberto')) return;
@@ -1256,7 +1471,9 @@ ultimoIndiceSoado = S.indice;
 if(S.rodando) pedirWakeLock();
 tick();
 setInterval(tick, 200);
-document.addEventListener('click', destrancarAudio, {once:true});
+// o navegador só libera áudio depois de um gesto; qualquer um destes serve
+['pointerdown','touchstart','keydown'].forEach(ev =>
+  document.addEventListener(ev, destrancarAudio, {once:true, passive:true}));
 
 })();
 </script>

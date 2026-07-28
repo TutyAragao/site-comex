@@ -91,7 +91,7 @@ function check(nome, real, esperado) {
   check('rebuys', await page.textContent('#vRebuys'), '3');
   check('fichas em jogo', await page.textContent('#vFichas'), '5.500');   // (8+3) x 500
   check('stack medio', await page.textContent('#vStack'), '688');         // 5500/8
-  check('premio total', await page.textContent('#vPremio'), 'R$ 550');    // 11 x 50
+  check('premio total', await page.textContent('#vPremio'), 'R$ 92');     // 8 x R$10 + 3 x R$4
 
   await page.click('#jogMenos');
   check('stack medio apos eliminacao', await page.textContent('#vStack'), '786');
@@ -149,6 +149,71 @@ function check(nome, real, esperado) {
   check('blind final', await page.textContent('#bb'), '3.000');
   check('zera no fim', await T(), '00:00');
   check('botao mostra fim', await page.textContent('#btnPlay'), 'Fim');
+
+  // ------------------------------------------------------------------
+  // Alarme da virada de blind. Nao da para "ouvir" no teste, entao a
+  // instrumentacao conta os osciladores que a pagina manda tocar e
+  // registra as vibracoes pedidas.
+  // ------------------------------------------------------------------
+  const pAudio = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await pAudio.addInitScript(() => {
+    window.__osc = 0;
+    window.__vibra = [];
+    const AC = window.AudioContext;
+    window.AudioContext = class extends AC {
+      createOscillator() { window.__osc++; return super.createOscillator(); }
+    };
+    navigator.vibrate = p => { window.__vibra.push(p); return true; };
+  });
+  await pAudio.clock.install({ time: new Date('2026-07-28T19:00:00') });
+  await pAudio.clock.pauseAt(new Date('2026-07-28T19:00:00'));
+  await pAudio.goto('file://' + path);
+  await pAudio.evaluate(() => localStorage.clear());
+  await pAudio.reload();
+
+  const osc = () => pAudio.evaluate(() => window.__osc);
+  const vibra = () => pAudio.evaluate(() => window.__vibra.length);
+
+  await pAudio.click('#btnPlay');
+  await pAudio.evaluate(() => { window.__osc = 0; window.__vibra = []; });
+  check('nada toca no meio do nivel', await osc(), 0);
+
+  // vira o nivel 1 -> 2: alarme de 3s em ciclos de 0,5s = 6 ciclos,
+  // 2 toques por ciclo, 3 osciladores por toque = 36
+  await pAudio.clock.fastForward(15 * 60 * 1000);
+  check('alarme dispara na virada de blind', await osc(), 36);
+  check('vibracao pedida na virada', await vibra(), 1);
+  check('tela pisca junto com o som',
+        await pAudio.evaluate(() => document.getElementById('flash').classList.contains('bate')), 'true');
+
+  // duracao configuravel: 1s = 2 ciclos = 12 osciladores
+  await pAudio.evaluate(() => { window.__osc = 0; });
+  await pAudio.click('#btnConfig');
+  await pAudio.fill('#cfgAlarme', '1');
+  await pAudio.keyboard.press('Escape');
+  await pAudio.clock.fastForward(15 * 60 * 1000);
+  check('duracao do alarme configuravel', await osc(), 12);
+
+  // som desligado nao toca nada
+  await pAudio.evaluate(() => { window.__osc = 0; });
+  await pAudio.click('#btnSom');
+  await pAudio.clock.fastForward(15 * 60 * 1000);
+  check('som desligado nao toca', await osc(), 0);
+  await pAudio.click('#btnSom');
+
+  // o botao de teste toca sem precisar esperar a virada
+  await pAudio.evaluate(() => { window.__osc = 0; });
+  await pAudio.click('#btnConfig');
+  await pAudio.click('#testarAlarme');
+  check('botao de teste toca o alarme', await osc() > 0, 'true');
+  await pAudio.keyboard.press('Escape');
+
+  // varias etapas pulando de uma vez (tela suspensa) devem soar UMA vez
+  await pAudio.evaluate(() => { window.__osc = 0; window.__vibra = []; });
+  await pAudio.clock.fastForward(60 * 60 * 1000);
+  check('tela suspensa: alarme soa uma vez so, nao um por nivel', await vibra(), 1);
+
+  pAudio.on('pageerror', e => erros.push('audio pageerror: ' + e.message));
 
   // ------------------------------------------------------------------
   // Publicada, a pagina roda dentro de um iframe com sandbox sem

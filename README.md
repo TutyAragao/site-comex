@@ -1,4 +1,6 @@
-# Relógio de Torneio de Poker
+# River Club Poker — Relógio de Torneio
+
+♠ ♥ *A mesa é nossa.* ♦ ♣
 
 Um arquivo só (`index.html`), sem dependência nenhuma, sem build, sem internet.
 Abra no navegador — celular, notebook ou a TV da sala — e está funcionando.
@@ -7,7 +9,27 @@ Abra no navegador — celular, notebook ou a TV da sala — e está funcionando.
 
 1. Abra o `index.html` e deixe em tela cheia (botão no canto ou tecla `F`).
 2. Registre as entradas conforme o pessoal for chegando (botão `+` em **Entradas**).
-3. `Iniciar` e pronto. O resto é `Espaço` para pausar e `R` a cada rebuy.
+3. Antes da primeira mão, abra **Fichas & prêmios** e toque em **Tocar o alarme**
+   para conferir o volume — o navegador só libera som depois do primeiro toque
+   na tela, e é melhor descobrir isso agora do que na virada do nível 1.
+4. `Iniciar` e pronto. O resto é `Espaço` para pausar e `R` a cada rebuy.
+
+## O alarme da virada de blind
+
+Toda mudança de blind dispara um **alarme sonoro** de alguns segundos — não um
+beep, um alarme que repete até alguém olhar. Ele soa em três frentes ao mesmo
+tempo, porque numa mesa com gente conversando uma só não basta:
+
+- **som**: batidas secas subindo, repetidas pela duração configurada (3 s por
+  padrão, ajustável até 15). Os intervalos têm um toque próprio, mais grave e
+  espaçado, para não confundir "virou o blind" com "hora do café";
+- **vibração**: no celular, junto com o som;
+- **tela**: pisca em dourado, para quem estiver de fone ou com o som no mudo.
+
+Volume e duração ficam em **Fichas & prêmios → Alarme da virada de blind**,
+com um botão para testar na hora. Se várias etapas passarem de uma vez (tela
+suspensa, celular no bolso), o alarme toca **uma vez só** ao voltar, não uma
+para cada nível pulado.
 
 Enquanto o relógio roda, a tela não apaga (Wake Lock, onde o navegador oferece).
 O estado é salvo no próprio navegador: se alguém fechar a aba ou der F5 sem querer,
@@ -46,6 +68,17 @@ Tudo isso é editável na tela (**Estrutura**): minutos, blinds, ante, ordem das
 etapas e o texto de cada intervalo. Dá para calibrar depois da primeira noite —
 a estrutura fica salva.
 
+## Os valores da casa
+
+Já vêm preenchidos com o que está na arte do River Club: buy-in **R$ 10**,
+re-buy **R$ 4**, **2 re-buy máximo por jogador** e rebuy aberto até o nível 4.
+Passar do limite não trava nada — o relógio pede confirmação e segue, porque
+quem manda na mesa é a mesa. Tudo isso é editável em **Fichas & prêmios**.
+
+A regra recreativa (levou o pote com **7,2 off**, ganha uma ficha de 25 de cada
+um) fica anotada em **Regras da casa**, na mesma tela — o relógio não controla
+isso, só não deixa esquecer.
+
 ## Duas decisões que valem explicar
 
 **O rebuy é de 500 fichas, não 400.** A composição original (2×100 + 2×50 + 4×25)
@@ -75,7 +108,9 @@ de cada nível no anterior, sem perder um milissegundo no caminho.
 
 Os testes de navegador (Playwright) cobrem a virada de nível sem deriva, a
 recuperação depois da tela suspensa, a persistência num reload no meio do
-torneio, os intervalos, a janela de rebuy, o stack médio e a premiação:
+torneio, os intervalos, a janela de rebuy, o stack médio, a premiação, o alarme
+da virada (contando os osciladores que a página dispara) e a confirmação própria
+rodando dentro de um iframe com sandbox, que é como a página fica publicada:
 
 ```sh
 npm i -D playwright && node testes/timer.test.js
