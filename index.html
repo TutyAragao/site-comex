@@ -1,0 +1,1209 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Relógio de torneio de poker para jogo caseiro: blinds, intervalos, rebuy, stack médio e premiação.">
+<meta name="theme-color" content="#0b1210">
+<title>Relógio de Torneio — Poker</title>
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#0b1210;
+    --bg-2:#101a17;
+    --card:#15211d;
+    --card-2:#1b2a25;
+    --line:#25352f;
+    --txt:#eaf3ef;
+    --txt-dim:#8fa79d;
+    --verde:#2fbf71;
+    --verde-esc:#1d8a50;
+    --ambar:#f0a935;
+    --vermelho:#e04f4f;
+    --azul:#4f9de0;
+    --raio:14px;
+    --sombra:0 10px 30px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:radial-gradient(120% 90% at 50% 0%, var(--bg-2) 0%, var(--bg) 55%) fixed;
+    color:var(--txt);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex;flex-direction:column;
+    min-height:100dvh;
+    overflow-x:hidden;
+  }
+  button{font-family:inherit}
+  input,select{font-family:inherit}
+
+  /* ---------- cabeçalho ---------- */
+  header{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:10px clamp(12px,3vw,26px);
+    border-bottom:1px solid var(--line);
+    background:rgba(0,0,0,.2);
+  }
+  .marca{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.5px}
+  .naipe{color:var(--verde);font-size:19px;line-height:1}
+  .titulo-torneio{
+    background:none;border:1px solid transparent;color:var(--txt);
+    font-size:15px;font-weight:700;padding:5px 8px;border-radius:8px;
+    min-width:120px;max-width:46vw;
+  }
+  .titulo-torneio:hover{border-color:var(--line)}
+  .titulo-torneio:focus{outline:none;border-color:var(--verde);background:var(--card)}
+  .cabecalho-dir{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .selo{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:5px 11px;border-radius:999px;
+    font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;
+    border:1px solid var(--line);background:var(--card);color:var(--txt-dim);
+    white-space:nowrap;
+  }
+  .selo.on{border-color:rgba(47,191,113,.5);background:rgba(47,191,113,.14);color:var(--verde)}
+  .selo.off{border-color:rgba(224,79,79,.4);background:rgba(224,79,79,.1);color:#f0a0a0}
+  .selo .ponto{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+  /* ---------- relógio ---------- */
+  main{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:clamp(10px,2.5vh,26px) clamp(12px,3vw,26px);gap:clamp(8px,1.6vh,18px);
+    text-align:center;position:relative;
+  }
+  .etapa{
+    font-size:clamp(13px,2.1vw,17px);font-weight:700;letter-spacing:3px;text-transform:uppercase;
+    color:var(--txt-dim);
+  }
+  .etapa b{color:var(--verde)}
+  .tempo{
+    font-variant-numeric:tabular-nums;font-feature-settings:"tnum";
+    font-size:clamp(76px,20vw,230px);
+    line-height:.86;font-weight:800;letter-spacing:-.03em;
+    margin:0;
+    text-shadow:0 6px 40px rgba(47,191,113,.15);
+  }
+  .tempo.alerta{color:var(--ambar);text-shadow:0 6px 40px rgba(240,169,53,.2)}
+  .tempo.critico{color:var(--vermelho);animation:pulsa 1s ease-in-out infinite;text-shadow:0 6px 40px rgba(224,79,79,.25)}
+  .tempo.pausado{color:var(--txt-dim);opacity:.65}
+  @keyframes pulsa{50%{opacity:.45}}
+  @media (prefers-reduced-motion:reduce){.tempo.critico{animation:none}}
+
+  .barra{
+    width:min(760px,92vw);height:7px;border-radius:99px;background:var(--card-2);overflow:hidden;
+  }
+  .barra>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--verde-esc),var(--verde));transition:width .25s linear}
+  .barra.alerta>i{background:linear-gradient(90deg,#b57616,var(--ambar))}
+  .barra.critico>i{background:linear-gradient(90deg,#9c2f2f,var(--vermelho))}
+
+  .blinds{display:flex;align-items:baseline;justify-content:center;gap:clamp(10px,2vw,22px);flex-wrap:wrap}
+  .blinds .rotulo{font-size:clamp(11px,1.4vw,14px);letter-spacing:2.5px;text-transform:uppercase;color:var(--txt-dim)}
+  .blinds .valor{
+    font-size:clamp(34px,7vw,72px);font-weight:800;line-height:1;
+    font-variant-numeric:tabular-nums;
+  }
+  .blinds .ante{font-size:clamp(15px,2.4vw,26px);color:var(--ambar);font-weight:700}
+  .blinds .separador{
+    font-size:clamp(28px,5vw,56px);font-weight:300;color:var(--txt-dim);line-height:1;
+    transform:translateY(-2px);
+  }
+
+  .intervalo-nota{
+    max-width:min(820px,92vw);
+    font-size:clamp(15px,2.4vw,25px);line-height:1.35;font-weight:600;
+    color:var(--ambar);
+    background:rgba(240,169,53,.08);border:1px solid rgba(240,169,53,.28);
+    padding:12px 18px;border-radius:var(--raio);
+  }
+  .proximo{font-size:clamp(12px,1.6vw,16px);color:var(--txt-dim)}
+  .proximo b{color:var(--txt);font-weight:700}
+
+  /* ---------- controles ---------- */
+  .controles{
+    display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
+    padding:0 12px clamp(6px,1.5vh,14px);
+  }
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    border:1px solid var(--line);background:var(--card);color:var(--txt);
+    padding:11px 16px;border-radius:11px;font-size:14px;font-weight:600;
+    cursor:pointer;transition:background .15s,border-color .15s,transform .06s;
+    white-space:nowrap;
+  }
+  .btn:hover{background:var(--card-2);border-color:#33473f}
+  .btn:active{transform:translateY(1px)}
+  .btn.principal{
+    background:var(--verde);border-color:var(--verde);color:#06120c;font-weight:800;
+    min-width:150px;font-size:15px;padding:13px 22px;
+  }
+  .btn.principal:hover{background:#3ad07e;border-color:#3ad07e}
+  .btn.icone{padding:11px 13px;font-size:15px}
+  .btn.discreto{background:transparent;color:var(--txt-dim)}
+  .btn.discreto:hover{color:var(--txt)}
+
+  /* ---------- painel de números ---------- */
+  .painel{
+    display:grid;gap:1px;background:var(--line);
+    grid-template-columns:repeat(auto-fit,minmax(132px,1fr));
+    border-top:1px solid var(--line);
+  }
+  .caixa{background:var(--bg-2);padding:11px 14px;display:flex;flex-direction:column;gap:3px;min-width:0}
+  .caixa .k{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--txt-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .caixa .v{font-size:clamp(17px,2.4vw,23px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+  .caixa .s{font-size:11px;color:var(--txt-dim)}
+  .caixa.acao{cursor:pointer}
+  .caixa.acao:hover{background:var(--card)}
+  .mini{
+    display:inline-flex;gap:4px;margin-top:2px;
+  }
+  .mini button{
+    width:26px;height:24px;border-radius:7px;border:1px solid var(--line);
+    background:var(--card);color:var(--txt);font-size:14px;font-weight:700;cursor:pointer;line-height:1;
+  }
+  .mini button:hover{background:var(--card-2)}
+  .mini button:disabled{opacity:.35;cursor:not-allowed}
+
+  /* ---------- modal ---------- */
+  .fundo{
+    position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);
+    display:none;align-items:center;justify-content:center;padding:14px;z-index:50;
+  }
+  .fundo.aberto{display:flex}
+  .modal{
+    background:var(--bg-2);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sombra);
+    width:min(900px,100%);max-height:92dvh;display:flex;flex-direction:column;overflow:hidden;
+  }
+  .modal header{background:none;border-bottom:1px solid var(--line);padding:14px 18px}
+  .modal h2{margin:0;font-size:17px;font-weight:700}
+  .modal .corpo{padding:16px 18px;overflow:auto;flex:1}
+  .modal .rodape{
+    padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;
+    justify-content:flex-end;background:rgba(0,0,0,.18);
+  }
+  .dica{font-size:12.5px;color:var(--txt-dim);line-height:1.55;margin:0 0 14px}
+  .dica b{color:var(--txt)}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{
+    text-align:left;font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;
+    color:var(--txt-dim);font-weight:700;padding:6px 6px;position:sticky;top:0;background:var(--bg-2);
+  }
+  td{padding:3px 4px;border-top:1px solid var(--line)}
+  tr.linha-intervalo td{background:rgba(240,169,53,.06)}
+  .cel{
+    width:100%;background:var(--card);border:1px solid var(--line);color:var(--txt);
+    padding:7px 8px;border-radius:8px;font-size:13px;font-variant-numeric:tabular-nums;
+  }
+  .cel:focus{outline:none;border-color:var(--verde)}
+  .cel.texto{font-variant-numeric:normal}
+  .num-nivel{
+    font-weight:800;font-size:13px;color:var(--txt-dim);text-align:center;white-space:nowrap;
+  }
+  .acoes-linha{display:flex;gap:3px;justify-content:flex-end}
+  .acoes-linha button{
+    width:27px;height:27px;border-radius:7px;border:1px solid var(--line);background:var(--card);
+    color:var(--txt-dim);cursor:pointer;font-size:12px;line-height:1;
+  }
+  .acoes-linha button:hover{background:var(--card-2);color:var(--txt)}
+  .acoes-linha button.rem:hover{color:var(--vermelho);border-color:rgba(224,79,79,.45)}
+
+  .campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+  .campo{display:flex;flex-direction:column;gap:5px}
+  .campo label{font-size:11px;letter-spacing:1.1px;text-transform:uppercase;color:var(--txt-dim);font-weight:700}
+  .campo .cel{width:100%}
+  h3.secao{
+    font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--verde);
+    margin:22px 0 10px;padding-bottom:7px;border-bottom:1px solid var(--line);font-weight:700;
+  }
+  h3.secao:first-child{margin-top:0}
+  .fichas-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:9px}
+  .ficha{
+    background:var(--card);border:1px solid var(--line);border-radius:11px;padding:9px;
+    display:flex;flex-direction:column;align-items:center;gap:7px;
+  }
+  .ficha .disco{
+    width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    font-size:11px;font-weight:800;color:#0b1210;border:3px dashed rgba(255,255,255,.55);
+  }
+  .ficha input{width:100%;text-align:center;padding:5px}
+  .soma{
+    margin-top:11px;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;
+    border:1px solid var(--line);background:var(--card);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  }
+  .soma.ok{border-color:rgba(47,191,113,.45);background:rgba(47,191,113,.1);color:var(--verde)}
+  .soma.erro{border-color:rgba(240,169,53,.45);background:rgba(240,169,53,.1);color:var(--ambar)}
+  .lista-premios{display:flex;flex-direction:column;gap:6px}
+  .premio{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    padding:9px 13px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px;
+  }
+  .premio:first-child{border-color:rgba(47,191,113,.4);background:rgba(47,191,113,.09)}
+  .premio .pos{font-weight:700}
+  .premio .val{font-weight:800;font-variant-numeric:tabular-nums}
+  .aviso{
+    margin-top:11px;font-size:12.5px;color:var(--ambar);line-height:1.5;
+    background:rgba(240,169,53,.08);border:1px solid rgba(240,169,53,.25);
+    padding:9px 12px;border-radius:10px;
+  }
+  .aviso:empty{display:none}
+  .toast{
+    position:fixed;left:50%;bottom:22px;transform:translate(-50%,240%);opacity:0;visibility:hidden;
+    background:var(--card-2);border:1px solid var(--line);color:var(--txt);
+    padding:11px 18px;border-radius:11px;font-size:13.5px;font-weight:600;
+    box-shadow:var(--sombra);z-index:80;
+    transition:transform .3s cubic-bezier(.2,.9,.3,1.2),opacity .3s,visibility .3s;
+    max-width:90vw;text-align:center;
+    pointer-events:none;      /* nunca pode roubar o clique dos controles */
+  }
+  .toast.visivel{transform:translate(-50%,0);opacity:1;visibility:visible}
+  .atalhos{
+    font-size:12px;color:var(--txt-dim);line-height:1.9;
+  }
+  .atalhos kbd{
+    background:var(--card);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
+    padding:1px 6px;font-size:11px;font-family:inherit;color:var(--txt);
+  }
+  @media (max-width:640px){
+    .titulo-torneio{max-width:38vw}
+    .controles{gap:6px}
+    .btn{padding:9px 12px;font-size:13px}
+    .btn.principal{min-width:112px;font-size:14px;padding:11px 16px}
+    .btn.icone{padding:9px 11px}
+    .painel{grid-template-columns:repeat(auto-fit,minmax(108px,1fr))}
+    .modal .corpo{padding:14px}
+    .tabela-rolagem{overflow-x:auto}
+    .tabela-rolagem table{min-width:520px}
+  }
+  @media (max-width:420px){
+    .selo.opcional{display:none}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="marca"><span class="naipe">&spades;&hearts;</span>
+    <input id="tituloTorneio" class="titulo-torneio" value="Torneio da Casa" aria-label="Nome do torneio" maxlength="40">
+  </div>
+  <div class="cabecalho-dir">
+    <span class="selo opcional" id="seloTempo" title="Tempo total de jogo">00:00:00</span>
+    <span class="selo" id="seloRebuy"><span class="ponto"></span><span id="txtRebuy">Rebuy aberto</span></span>
+    <button class="btn icone discreto" id="btnSom" title="Ligar/desligar som (S)" aria-label="Som">&#128266;</button>
+    <button class="btn icone discreto" id="btnTela" title="Tela cheia (F)" aria-label="Tela cheia">&#9974;</button>
+  </div>
+</header>
+
+<main>
+  <div class="etapa" id="etapa">Nível <b>1</b> de 15</div>
+  <h1 class="tempo" id="tempo">15:00</h1>
+  <div class="barra" id="barra"><i></i></div>
+
+  <div class="blinds" id="blinds">
+    <div><div class="rotulo">Small</div><div class="valor" id="sb">5</div></div>
+    <div aria-hidden="true"><div class="rotulo">&nbsp;</div><div class="separador">/</div></div>
+    <div><div class="rotulo">Big</div><div class="valor" id="bb">10</div></div>
+    <div id="anteBloco" hidden><div class="rotulo">Ante</div><div class="valor ante" id="ante">0</div></div>
+  </div>
+  <div class="intervalo-nota" id="notaIntervalo" hidden></div>
+
+  <div class="proximo" id="proximo"></div>
+</main>
+
+<div class="controles">
+  <button class="btn icone" id="btnAnterior" title="Nível anterior (&larr;)">&#9664;&#9664;</button>
+  <button class="btn principal" id="btnPlay">Iniciar</button>
+  <button class="btn icone" id="btnProximo" title="Próximo nível (&rarr;)">&#9654;&#9654;</button>
+  <button class="btn" id="btnMenos">&minus;1 min</button>
+  <button class="btn" id="btnMais">+1 min</button>
+  <button class="btn" id="btnEstrutura">Estrutura</button>
+  <button class="btn" id="btnConfig">Fichas &amp; prêmios</button>
+  <button class="btn discreto" id="btnZerar">Zerar</button>
+</div>
+
+<div class="painel">
+  <div class="caixa">
+    <span class="k">Jogadores na mesa</span>
+    <span class="v" id="vJogadores">0</span>
+    <span class="mini">
+      <button id="jogMenos" title="Eliminou um jogador">&minus;</button>
+      <button id="jogMais" title="Entrou um jogador">+</button>
+    </span>
+  </div>
+  <div class="caixa">
+    <span class="k">Entradas</span>
+    <span class="v" id="vEntradas">0</span>
+    <span class="mini">
+      <button id="entMenos">&minus;</button>
+      <button id="entMais">+</button>
+    </span>
+  </div>
+  <div class="caixa">
+    <span class="k">Rebuys</span>
+    <span class="v" id="vRebuys">0</span>
+    <span class="mini">
+      <button id="rebMenos">&minus;</button>
+      <button id="rebMais" title="Registrar rebuy (R)">+</button>
+    </span>
+  </div>
+  <div class="caixa">
+    <span class="k">Stack médio</span>
+    <span class="v" id="vStack">0</span>
+    <span class="s" id="vStackBB">&mdash;</span>
+  </div>
+  <div class="caixa">
+    <span class="k">Fichas em jogo</span>
+    <span class="v" id="vFichas">0</span>
+    <span class="s" id="vFichasSub">&mdash;</span>
+  </div>
+  <div class="caixa acao" id="caixaPremio" title="Ver divisão da premiação">
+    <span class="k">Prêmio total</span>
+    <span class="v" id="vPremio">R$ 0</span>
+    <span class="s" id="vPremioSub">ver divisão</span>
+  </div>
+  <div class="caixa">
+    <span class="k">Próximo intervalo</span>
+    <span class="v" id="vIntervalo">&mdash;</span>
+    <span class="s" id="vIntervaloSub">&mdash;</span>
+  </div>
+</div>
+
+<!-- ============ MODAL ESTRUTURA ============ -->
+<div class="fundo" id="modalEstrutura">
+  <div class="modal">
+    <header>
+      <h2>Estrutura de blinds</h2>
+    </header>
+    <div class="corpo">
+      <p class="dica">
+        Edite livremente: minutos, blinds, ante e as notas dos intervalos. A numeração dos níveis
+        se ajusta sozinha &mdash; os intervalos não contam como nível.
+        <b>Alterar a duração do nível em andamento não mexe no relógio</b>; use &plusmn;1 min para isso.
+      </p>
+      <div class="tabela-rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:52px">#</th>
+              <th style="width:104px">Tipo</th>
+              <th>Small</th>
+              <th>Big</th>
+              <th>Ante</th>
+              <th style="width:74px">Min</th>
+              <th style="width:86px"></th>
+            </tr>
+          </thead>
+          <tbody id="corpoEstrutura"></tbody>
+        </table>
+      </div>
+      <div class="rodape" style="border-top:none;background:none;padding:12px 0 0;justify-content:flex-start">
+        <button class="btn" id="addNivel">+ Nível</button>
+        <button class="btn" id="addIntervalo">+ Intervalo</button>
+        <button class="btn discreto" id="restaurarEstrutura">Restaurar padrão</button>
+      </div>
+      <p class="dica" style="margin:14px 0 0" id="resumoEstrutura"></p>
+    </div>
+    <div class="rodape">
+      <button class="btn" data-fechar>Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL CONFIG ============ -->
+<div class="fundo" id="modalConfig">
+  <div class="modal">
+    <header><h2>Fichas, buy-in e premiação</h2></header>
+    <div class="corpo">
+      <h3 class="secao">Valores</h3>
+      <div class="campos">
+        <div class="campo">
+          <label for="cfgStack">Stack inicial (fichas)</label>
+          <input class="cel" type="number" id="cfgStack" min="1" step="1">
+        </div>
+        <div class="campo">
+          <label for="cfgStackRebuy">Stack do rebuy (fichas)</label>
+          <input class="cel" type="number" id="cfgStackRebuy" min="1" step="1">
+        </div>
+        <div class="campo">
+          <label for="cfgBuyin">Buy-in (R$)</label>
+          <input class="cel" type="number" id="cfgBuyin" min="0" step="1">
+        </div>
+        <div class="campo">
+          <label for="cfgRebuy">Rebuy (R$)</label>
+          <input class="cel" type="number" id="cfgRebuy" min="0" step="1">
+        </div>
+        <div class="campo">
+          <label for="cfgRebuyAte">Rebuy até o nível</label>
+          <input class="cel" type="number" id="cfgRebuyAte" min="0" step="1">
+        </div>
+        <div class="campo">
+          <label for="cfgAlerta">Alerta sonoro faltando (s)</label>
+          <input class="cel" type="number" id="cfgAlerta" min="0" step="5">
+        </div>
+      </div>
+
+      <h3 class="secao">Composição do stack inicial</h3>
+      <div class="fichas-grade" id="fichasInicial"></div>
+      <div class="soma" id="somaInicial"></div>
+
+      <h3 class="secao">Composição do rebuy</h3>
+      <div class="fichas-grade" id="fichasRebuy"></div>
+      <div class="soma" id="somaRebuy"></div>
+      <p class="dica" style="margin:12px 0 0">
+        As fichas de <b>1</b> ficam fora do jogo por padrão: a estrutura começa em 5/10 e elas só
+        atrapalhariam a contagem. Se quiser usá-las, coloque a quantidade aqui e recolha no primeiro
+        intervalo (o color-up já está escrito na nota).
+      </p>
+
+      <h3 class="secao">Fichas necessárias</h3>
+      <div class="dica" id="demandaFichas" style="margin:0"></div>
+      <div class="aviso" id="avisoFichas"></div>
+
+      <h3 class="secao">Premiação sugerida</h3>
+      <div class="lista-premios" id="listaPremios"></div>
+      <p class="dica" style="margin:12px 0 0">
+        Divisão automática pelo número de entradas, arredondada em múltiplos de R$ 5 &mdash; a sobra
+        vai para o primeiro lugar. É só uma sugestão, combine na mesa antes de começar.
+      </p>
+
+      <h3 class="secao">Atalhos de teclado</h3>
+      <div class="atalhos">
+        <kbd>Espaço</kbd> iniciar/pausar &nbsp;&middot;&nbsp;
+        <kbd>&rarr;</kbd> próximo nível &nbsp;&middot;&nbsp;
+        <kbd>&larr;</kbd> nível anterior &nbsp;&middot;&nbsp;
+        <kbd>R</kbd> registrar rebuy &nbsp;&middot;&nbsp;
+        <kbd>E</kbd> eliminar jogador &nbsp;&middot;&nbsp;
+        <kbd>S</kbd> som &nbsp;&middot;&nbsp;
+        <kbd>F</kbd> tela cheia
+      </div>
+    </div>
+    <div class="rodape">
+      <button class="btn" data-fechar>Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+(function(){
+
+/* ==========================================================================
+   Estrutura padrão — 15 níveis, rebuy até o 4, dois intervalos com color-up.
+   Total no papel: ~3h47 (207 min de jogo + 20 min de intervalo).
+   ========================================================================== */
+function estruturaPadrao(){
+  return [
+    {tipo:'nivel', sb:5,    bb:10,   ante:0, min:15},
+    {tipo:'nivel', sb:10,   bb:20,   ante:0, min:15},
+    {tipo:'nivel', sb:15,   bb:30,   ante:0, min:15},
+    {tipo:'nivel', sb:25,   bb:50,   ante:0, min:15},
+    {tipo:'intervalo', min:10, nota:'Fim do rebuy. Color-up: recolham as fichas de 1 e de 5 e troquem por fichas de 25.'},
+    {tipo:'nivel', sb:50,   bb:100,  ante:0, min:15},
+    {tipo:'nivel', sb:75,   bb:150,  ante:0, min:15},
+    {tipo:'nivel', sb:100,  bb:200,  ante:0, min:15},
+    {tipo:'nivel', sb:150,  bb:300,  ante:0, min:15},
+    {tipo:'nivel', sb:200,  bb:400,  ante:0, min:15},
+    {tipo:'intervalo', min:10, nota:'Color-up: recolham as fichas de 25. A partir daqui só rolam fichas de 50 e 100.'},
+    {tipo:'nivel', sb:300,  bb:600,  ante:0, min:12},
+    {tipo:'nivel', sb:400,  bb:800,  ante:0, min:12},
+    {tipo:'nivel', sb:500,  bb:1000, ante:0, min:12},
+    {tipo:'nivel', sb:700,  bb:1400, ante:0, min:12},
+    {tipo:'nivel', sb:1000, bb:2000, ante:0, min:12},
+    {tipo:'nivel', sb:1500, bb:3000, ante:0, min:12}
+  ];
+}
+
+const VALORES_FICHA = [1,5,25,50,100];
+const COR_FICHA = {1:'#f2f2f2',5:'#e05a5a',25:'#3ec978',50:'#4f9de0',100:'#2b2b2b'};
+
+function configPadrao(){
+  return {
+    titulo:'Torneio da Casa',
+    stackInicial:500,
+    stackRebuy:500,
+    buyin:50,
+    rebuy:50,
+    rebuyAteNivel:4,
+    alertaSeg:60,
+    som:true,
+    // 5x5 + 3x25 + 4x50 + 2x100 = 500
+    compInicial:{1:0, 5:5, 25:3, 50:4, 100:2},
+    // 2x50 + 4x100 = 500
+    compRebuy:{1:0, 5:0, 25:0, 50:2, 100:4},
+    fichasDisponiveis:{1:20, 5:50, 25:50, 50:50, 100:50}
+  };
+}
+
+const CHAVE = 'relogio-torneio-poker-v1';
+
+let E = estruturaPadrao();          // estrutura
+let C = configPadrao();             // configurações
+let S = {                           // estado do relógio
+  indice:0,
+  rodando:false,
+  fimEm:null,                       // timestamp absoluto do fim do nível atual
+  restanteMs:null,                  // usado quando pausado
+  jogadores:0,
+  entradas:0,
+  rebuys:0
+};
+let ultimoAlerta = null;            // evita repetir o beep de aviso
+let ultimoIndiceSoado = null;
+
+/* ---------------- persistência ---------------- */
+function salvar(){
+  try{
+    localStorage.setItem(CHAVE, JSON.stringify({E:E, C:C, S:S}));
+  }catch(e){ /* modo privado / storage cheio: segue sem persistir */ }
+}
+function carregar(){
+  let bruto=null;
+  try{ bruto = localStorage.getItem(CHAVE); }catch(e){ return; }
+  if(!bruto) return;
+  try{
+    const d = JSON.parse(bruto);
+    if(Array.isArray(d.E) && d.E.length) E = d.E;
+    if(d.C) C = Object.assign(configPadrao(), d.C);
+    if(d.S) S = Object.assign(S, d.S);
+    if(S.indice >= E.length) S.indice = E.length-1;
+  }catch(e){ /* json corrompido: usa os padrões */ }
+}
+
+/* ---------------- helpers de estrutura ---------------- */
+function etapa(i){ return E[Math.max(0,Math.min(i, E.length-1))]; }
+function duracaoMs(i){
+  const e = etapa(i);
+  const m = Number(e && e.min);
+  return Math.max(1, isFinite(m) && m>0 ? m : 1) * 60000;
+}
+function ehIntervalo(i){ return etapa(i).tipo === 'intervalo'; }
+function numeroDoNivel(i){          // posição contando só os níveis
+  let n = 0;
+  for(let k=0; k<=i && k<E.length; k++) if(E[k].tipo === 'nivel') n++;
+  return n;
+}
+function totalNiveis(){ return E.filter(e => e.tipo === 'nivel').length; }
+function proximoNivelIndice(i){     // próxima etapa que é nível
+  for(let k=i+1; k<E.length; k++) if(E[k].tipo === 'nivel') return k;
+  return null;
+}
+function proximoIntervaloIndice(i){
+  for(let k=i+1; k<E.length; k++) if(E[k].tipo === 'intervalo') return k;
+  return null;
+}
+
+/* ---------------- relógio ---------------- */
+function restante(){
+  if(S.rodando && S.fimEm !== null) return Math.max(0, S.fimEm - Date.now());
+  if(S.restanteMs === null) S.restanteMs = duracaoMs(S.indice);
+  return Math.max(0, S.restanteMs);
+}
+// tempo de jogo = tudo que já passou na estrutura, ignorando pausas
+function tempoDeJogoMs(){
+  let t = 0;
+  for(let k=0; k<S.indice && k<E.length; k++) t += duracaoMs(k);
+  return t + (duracaoMs(S.indice) - restante());
+}
+/* Vale enquanto o número de níveis já jogados não passar do limite. No intervalo
+   logo depois do último nível de rebuy a janela continua aberta — é a última
+   chamada, que é como se joga na prática. */
+function rebuyAberto(){
+  if(C.rebuyAteNivel <= 0) return false;
+  return numeroDoNivel(S.indice) <= C.rebuyAteNivel;
+}
+function ultimaChamadaRebuy(){
+  return rebuyAberto() && ehIntervalo(S.indice) && numeroDoNivel(S.indice) === C.rebuyAteNivel;
+}
+
+function iniciar(){
+  if(S.rodando) return;
+  destrancarAudio();
+  // acabou a estrutura: o play recomeça o último nível em vez de travar em 00:00
+  if(restante() <= 0) S.restanteMs = duracaoMs(S.indice);
+  S.rodando = true;
+  S.fimEm = Date.now() + (S.restanteMs === null ? duracaoMs(S.indice) : S.restanteMs);
+  S.restanteMs = null;
+  pedirWakeLock();
+  desenhar(); salvar();
+}
+function pausar(){
+  if(!S.rodando) return;
+  S.restanteMs = restante();
+  S.rodando = false;
+  S.fimEm = null;
+  soltarWakeLock();
+  desenhar(); salvar();
+}
+function alternarPlay(){ S.rodando ? pausar() : iniciar(); }
+
+function irPara(i, manterAndamento){
+  const novo = Math.max(0, Math.min(i, E.length-1));
+  S.indice = novo;
+  ultimoAlerta = null;
+  if(S.rodando && !manterAndamento){
+    S.fimEm = Date.now() + duracaoMs(novo);
+  }else if(!S.rodando){
+    S.restanteMs = duracaoMs(novo);
+  }
+  desenhar(); salvar();
+}
+function proxima(){ if(S.indice < E.length-1) irPara(S.indice+1); }
+function anterior(){
+  // primeiro clique volta ao início do nível atual, o segundo troca de nível
+  if(restante() < duracaoMs(S.indice) - 3000){ irPara(S.indice); return; }
+  if(S.indice > 0) irPara(S.indice-1);
+}
+function ajustar(ms){
+  if(S.rodando){
+    S.fimEm = Math.max(Date.now(), S.fimEm + ms);
+  }else{
+    S.restanteMs = Math.max(0, restante() + ms);
+  }
+  ultimoAlerta = null;
+  desenhar(); salvar();
+}
+function zerar(){
+  if(!confirm('Zerar o relógio, os jogadores e os rebuys? A estrutura e os valores são mantidos.')) return;
+  S.indice = 0; S.rodando = false; S.fimEm = null; S.restanteMs = duracaoMs(0);
+  S.jogadores = 0; S.entradas = 0; S.rebuys = 0;
+  ultimoAlerta = null; ultimoIndiceSoado = null;
+  soltarWakeLock();
+  desenhar(); salvar();
+  aviso('Relógio zerado');
+}
+
+/* O tick nunca acumula: tudo é derivado de Date.now() contra um timestamp de
+   fim absoluto. Se a aba dormir, o laço abaixo recupera os níveis perdidos
+   mantendo o horário real de cada virada. */
+function tick(){
+  if(S.rodando && S.fimEm !== null){
+    let virou = false, pulou = 0;
+    while(Date.now() >= S.fimEm && pulou < E.length + 1){
+      if(S.indice >= E.length-1){                    // fim da estrutura
+        S.rodando = false; S.fimEm = null; S.restanteMs = 0;
+        soltarWakeLock();
+        ultimoIndiceSoado = null;                    // libera o toque de encerramento
+        virou = true;
+        break;
+      }
+      S.indice += 1;
+      S.fimEm += duracaoMs(S.indice);                // encadeia sem perder milissegundo
+      virou = true; pulou++;
+    }
+    if(virou){
+      ultimoAlerta = null;
+      if(ultimoIndiceSoado !== S.indice){ ultimoIndiceSoado = S.indice; tocarVirada(); }
+      if(pulou > 1) aviso('Relógio ressincronizado: ' + pulou + ' etapas passaram enquanto a tela estava suspensa');
+      salvar();
+    }
+    // aviso sonoro no fim do nível
+    const seg = Math.ceil(restante()/1000);
+    if(C.alertaSeg > 0 && seg === C.alertaSeg && ultimoAlerta !== S.indice){
+      ultimoAlerta = S.indice; tocarAviso();
+    }
+  }
+  desenhar();
+}
+
+/* ---------------- áudio (sem arquivos externos) ---------------- */
+let ctxAudio = null;
+function destrancarAudio(){
+  try{
+    if(!ctxAudio){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(AC) ctxAudio = new AC();
+    }
+    if(ctxAudio && ctxAudio.state === 'suspended') ctxAudio.resume();
+  }catch(e){ ctxAudio = null; }
+}
+function beep(freq, inicio, dur, vol){
+  if(!ctxAudio) return;
+  try{
+    const t0 = ctxAudio.currentTime + inicio;
+    const osc = ctxAudio.createOscillator();
+    const g = ctxAudio.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(ctxAudio.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  }catch(e){ /* áudio indisponível */ }
+}
+function tocarAviso(){ if(!C.som) return; destrancarAudio(); beep(880, 0, .18, .25); }
+function tocarVirada(){
+  if(!C.som) return;
+  destrancarAudio();
+  const intervalo = ehIntervalo(S.indice);
+  if(intervalo){ beep(660,0,.22,.3); beep(880,.25,.22,.3); beep(1046,.5,.45,.3); }
+  else{ beep(1046,0,.16,.3); beep(1046,.22,.16,.3); beep(1318,.44,.34,.3); }
+}
+
+/* ---------------- wake lock (não deixa a tela apagar) ---------------- */
+let travaTela = null;
+async function pedirWakeLock(){
+  try{
+    if('wakeLock' in navigator && !travaTela){
+      travaTela = await navigator.wakeLock.request('screen');
+      travaTela.addEventListener('release', () => { travaTela = null; });
+    }
+  }catch(e){ travaTela = null; }
+}
+function soltarWakeLock(){
+  try{ if(travaTela){ travaTela.release(); travaTela = null; } }catch(e){}
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible'){
+    if(S.rodando) pedirWakeLock();
+    tick();
+  }
+});
+
+/* ---------------- formatação ---------------- */
+function mmss(ms){
+  const t = Math.max(0, Math.ceil(ms/1000));
+  const m = Math.floor(t/60), s = t%60;
+  return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+function hhmmss(ms){
+  const t = Math.max(0, Math.floor(ms/1000));
+  const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = t%60;
+  return [h,m,s].map(n => String(n).padStart(2,'0')).join(':');
+}
+const nf = new Intl.NumberFormat('pt-BR');
+function num(n){ return nf.format(Math.round(n||0)); }
+function moeda(n){ return 'R$ ' + nf.format(Math.round(n||0)); }
+
+/* ---------------- números do torneio ---------------- */
+function fichasEmJogo(){ return S.entradas*C.stackInicial + S.rebuys*C.stackRebuy; }
+function stackMedio(){
+  const vivos = S.jogadores > 0 ? S.jogadores : 0;
+  return vivos > 0 ? fichasEmJogo()/vivos : 0;
+}
+function premioTotal(){ return S.entradas*C.buyin + S.rebuys*C.rebuy; }
+function fatias(n){
+  if(n <= 5) return [.70,.30];
+  if(n <= 9) return [.50,.30,.20];
+  if(n <= 14) return [.45,.27,.18,.10];
+  return [.40,.25,.15,.11,.09];
+}
+function premiacao(){
+  const pool = premioTotal(), n = Math.max(S.entradas, 1);
+  if(pool <= 0) return [];
+  const ps = fatias(n);
+  const vals = ps.map(p => Math.round(pool*p/5)*5);
+  const resto = vals.slice(1).reduce((a,b) => a+b, 0);
+  vals[0] = pool - resto;                     // a sobra do arredondamento vai pro 1º
+  return vals.filter(v => v > 0);
+}
+
+/* ---------------- desenho ---------------- */
+const $ = id => document.getElementById(id);
+const elTempo = $('tempo'), elBarra = $('barra');
+
+function desenhar(){
+  const e = etapa(S.indice);
+  const rest = restante();
+  const dur = duracaoMs(S.indice);
+  const intervalo = e.tipo === 'intervalo';
+
+  // tempo
+  elTempo.textContent = mmss(rest);
+  const seg = rest/1000;
+  elTempo.className = 'tempo' +
+    (!S.rodando ? ' pausado' : (seg <= 10 ? ' critico' : (seg <= Math.max(C.alertaSeg,30) ? ' alerta' : '')));
+  elBarra.className = 'barra' + (S.rodando && seg <= 10 ? ' critico' : (S.rodando && seg <= Math.max(C.alertaSeg,30) ? ' alerta' : ''));
+  elBarra.firstElementChild.style.width = (100 - Math.min(100, rest/dur*100)) + '%';
+  document.title = mmss(rest) + ' — ' + (intervalo ? 'Intervalo' : (e.sb + '/' + e.bb));
+
+  // etapa / blinds
+  if(intervalo){
+    $('etapa').innerHTML = '<b>Intervalo</b>';
+    $('blinds').hidden = true;
+    $('notaIntervalo').hidden = false;
+    $('notaIntervalo').textContent = e.nota || 'Intervalo';
+  }else{
+    $('etapa').innerHTML = 'Nível <b>' + numeroDoNivel(S.indice) + '</b> de ' + totalNiveis();
+    $('blinds').hidden = false;
+    $('notaIntervalo').hidden = true;
+    $('sb').textContent = num(e.sb);
+    $('bb').textContent = num(e.bb);
+    const temAnte = Number(e.ante) > 0;
+    $('anteBloco').hidden = !temAnte;
+    if(temAnte) $('ante').textContent = num(e.ante);
+  }
+
+  // próximo
+  const prox = S.indice+1 < E.length ? etapa(S.indice+1) : null;
+  $('proximo').innerHTML = prox
+    ? 'A seguir: <b>' + (prox.tipo === 'intervalo' ? 'Intervalo (' + prox.min + ' min)'
+        : num(prox.sb) + ' / ' + num(prox.bb) + (Number(prox.ante)>0 ? ' (ante ' + num(prox.ante) + ')' : '')) + '</b>'
+    : '<b>Último nível da estrutura</b>';
+
+  // selos
+  $('seloTempo').textContent = hhmmss(tempoDeJogoMs());
+  const aberto = rebuyAberto();
+  const selo = $('seloRebuy');
+  selo.className = 'selo ' + (aberto ? 'on' : 'off');
+  $('txtRebuy').textContent = ultimaChamadaRebuy()
+    ? 'Última chamada de rebuy'
+    : (aberto ? 'Rebuy aberto até o nível ' + C.rebuyAteNivel : 'Rebuy encerrado');
+  $('btnSom').textContent = C.som ? '\u{1F50A}' : '\u{1F507}';
+  $('btnPlay').textContent = S.rodando ? 'Pausar' : (rest === 0 && S.indice === E.length-1 ? 'Fim' : 'Iniciar');
+
+  // painel
+  $('vJogadores').textContent = num(S.jogadores);
+  $('vEntradas').textContent = num(S.entradas);
+  $('vRebuys').textContent = num(S.rebuys);
+  const sm = stackMedio();
+  $('vStack').textContent = sm > 0 ? num(sm) : '—';
+  const bbAtual = intervalo ? (prox && prox.bb ? prox.bb : 0) : e.bb;
+  $('vStackBB').textContent = sm > 0 && bbAtual > 0 ? Math.round(sm/bbAtual) + ' BBs' : '—';
+  $('vFichas').textContent = num(fichasEmJogo());
+  $('vFichasSub').textContent = S.entradas + ' × ' + num(C.stackInicial) +
+    (S.rebuys ? ' + ' + S.rebuys + ' × ' + num(C.stackRebuy) : '');
+  $('vPremio').textContent = moeda(premioTotal());
+  const pr = premiacao();
+  $('vPremioSub').textContent = pr.length ? '1º ' + moeda(pr[0]) : 'ver divisão';
+
+  // próximo intervalo
+  const iInt = proximoIntervaloIndice(S.indice);
+  if(e.tipo === 'intervalo'){
+    $('vIntervalo').textContent = 'agora';
+    $('vIntervaloSub').textContent = 'volta em ' + mmss(rest);
+  }else if(iInt === null){
+    $('vIntervalo').textContent = '—';
+    $('vIntervaloSub').textContent = 'sem intervalo pela frente';
+  }else{
+    let falta = rest;
+    for(let k = S.indice+1; k < iInt; k++) falta += duracaoMs(k);
+    $('vIntervalo').textContent = 'em ' + Math.round(falta/60000) + ' min';
+    const nq = iInt - S.indice - 1;
+    $('vIntervaloSub').textContent = nq === 0 ? 'depois deste nível' : 'depois de mais ' + nq + ' ' + (nq===1?'nível':'níveis');
+  }
+
+  $('btnAnterior').disabled = false;
+  $('btnProximo').disabled = S.indice >= E.length-1;
+  $('rebMenos').disabled = S.rebuys <= 0;
+  $('entMenos').disabled = S.entradas <= 0;
+  $('jogMenos').disabled = S.jogadores <= 0;
+}
+
+/* ---------------- toast ---------------- */
+let timerToast = null;
+function aviso(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('visivel');
+  clearTimeout(timerToast);
+  timerToast = setTimeout(() => t.classList.remove('visivel'), 3200);
+}
+
+/* ---------------- modal estrutura ---------------- */
+function desenharEstrutura(){
+  const tb = $('corpoEstrutura');
+  tb.innerHTML = '';
+  E.forEach((et, i) => {
+    const tr = document.createElement('tr');
+    if(et.tipo === 'intervalo') tr.className = 'linha-intervalo';
+
+    const tdN = document.createElement('td');
+    tdN.className = 'num-nivel';
+    tdN.textContent = et.tipo === 'intervalo' ? '—' : numeroDoNivel(i);
+    tr.appendChild(tdN);
+
+    const tdT = document.createElement('td');
+    const sel = document.createElement('select');
+    sel.className = 'cel texto';
+    sel.innerHTML = '<option value="nivel">Nível</option><option value="intervalo">Intervalo</option>';
+    sel.value = et.tipo;
+    sel.onchange = () => {
+      et.tipo = sel.value;
+      if(et.tipo === 'intervalo'){ if(!et.nota) et.nota = 'Intervalo'; }
+      else{ if(et.sb == null){ et.sb = 5; et.bb = 10; et.ante = 0; } }
+      salvar(); desenharEstrutura(); desenhar();
+    };
+    tdT.appendChild(sel);
+    tr.appendChild(tdT);
+
+    if(et.tipo === 'intervalo'){
+      const tdNota = document.createElement('td');
+      tdNota.colSpan = 3;
+      const inp = document.createElement('input');
+      inp.className = 'cel texto';
+      inp.type = 'text';
+      inp.value = et.nota || '';
+      inp.placeholder = 'Instrução do intervalo (color-up, fim do rebuy...)';
+      inp.oninput = () => { et.nota = inp.value; salvar(); if(i === S.indice) desenhar(); };
+      tdNota.appendChild(inp);
+      tr.appendChild(tdNota);
+    }else{
+      [['sb','Small'],['bb','Big'],['ante','Ante']].forEach(([campo]) => {
+        const td = document.createElement('td');
+        const inp = document.createElement('input');
+        inp.className = 'cel'; inp.type = 'number'; inp.min = '0'; inp.step = '1';
+        inp.value = et[campo] != null ? et[campo] : 0;
+        inp.oninput = () => {
+          et[campo] = Math.max(0, Math.round(Number(inp.value) || 0));
+          salvar(); if(i === S.indice || i === S.indice+1) desenhar();
+        };
+        td.appendChild(inp);
+        tr.appendChild(td);
+      });
+    }
+
+    const tdM = document.createElement('td');
+    const im = document.createElement('input');
+    im.className = 'cel'; im.type = 'number'; im.min = '1'; im.step = '1';
+    im.value = et.min;
+    im.oninput = () => {
+      et.min = Math.max(1, Math.round(Number(im.value) || 1));
+      salvar(); atualizarResumo(); desenhar();
+    };
+    tdM.appendChild(im);
+    tr.appendChild(tdM);
+
+    const tdA = document.createElement('td');
+    const box = document.createElement('div');
+    box.className = 'acoes-linha';
+    box.appendChild(botaozinho('&#9650;', 'Subir', () => mover(i,-1), i === 0));
+    box.appendChild(botaozinho('&#9660;', 'Descer', () => mover(i, 1), i === E.length-1));
+    const rem = botaozinho('&times;', 'Remover', () => remover(i), E.length <= 1);
+    rem.className = 'rem';
+    box.appendChild(rem);
+    tdA.appendChild(box);
+    tr.appendChild(tdA);
+
+    tb.appendChild(tr);
+  });
+  atualizarResumo();
+}
+function botaozinho(html, titulo, fn, desab){
+  const b = document.createElement('button');
+  b.innerHTML = html; b.title = titulo; b.onclick = fn; b.disabled = !!desab;
+  if(desab) b.style.opacity = '.3';
+  return b;
+}
+function mover(i, d){
+  const j = i + d;
+  if(j < 0 || j >= E.length) return;
+  const tmp = E[i]; E[i] = E[j]; E[j] = tmp;
+  if(S.indice === i) S.indice = j; else if(S.indice === j) S.indice = i;
+  salvar(); desenharEstrutura(); desenhar();
+}
+function remover(i){
+  if(E.length <= 1) return;
+  E.splice(i,1);
+  if(S.indice >= E.length) S.indice = E.length-1;
+  else if(S.indice > i) S.indice--;
+  salvar(); desenharEstrutura(); desenhar();
+}
+function atualizarResumo(){
+  const jogo = E.filter(e => e.tipo === 'nivel').reduce((a,e) => a + (Number(e.min)||0), 0);
+  const pausa = E.filter(e => e.tipo === 'intervalo').reduce((a,e) => a + (Number(e.min)||0), 0);
+  const tot = jogo + pausa;
+  const h = Math.floor(tot/60), m = tot%60;
+  $('resumoEstrutura').innerHTML =
+    '<b>' + totalNiveis() + ' níveis</b> e ' + E.filter(e=>e.tipo==='intervalo').length + ' intervalo(s) &mdash; ' +
+    jogo + ' min de jogo + ' + pausa + ' min de pausa = <b>' + (h?h+'h':'') + String(m).padStart(2,'0') + 'min</b> ' +
+    'se ninguém acelerar nada.';
+}
+
+/* ---------------- modal config ---------------- */
+function desenharFichas(){
+  [['fichasInicial','compInicial'],
+   ['fichasRebuy','compRebuy']].forEach(([idGrade, chaveComp]) => {
+    const grade = $(idGrade);
+    grade.innerHTML = '';
+    VALORES_FICHA.forEach(v => {
+      const div = document.createElement('div');
+      div.className = 'ficha';
+      const disco = document.createElement('div');
+      disco.className = 'disco';
+      disco.style.background = COR_FICHA[v];
+      disco.style.color = (v === 100 ? '#fff' : '#0b1210');
+      disco.textContent = v;
+      const inp = document.createElement('input');
+      inp.className = 'cel'; inp.type = 'number'; inp.min = '0'; inp.step = '1';
+      inp.value = C[chaveComp][v] || 0;
+      inp.setAttribute('aria-label', 'Quantidade de fichas de ' + v);
+      inp.oninput = () => {
+        C[chaveComp][v] = Math.max(0, Math.round(Number(inp.value) || 0));
+        salvar(); atualizarSomas(); desenhar();
+      };
+      div.appendChild(disco); div.appendChild(inp);
+      grade.appendChild(div);
+    });
+  });
+  atualizarSomas();
+}
+function somaComp(comp){ return VALORES_FICHA.reduce((a,v) => a + v*(comp[v]||0), 0); }
+function qtdComp(comp){ return VALORES_FICHA.reduce((a,v) => a + (comp[v]||0), 0); }
+function atualizarSomas(){
+  [['somaInicial','compInicial','stackInicial'],['somaRebuy','compRebuy','stackRebuy']].forEach(([id, ck, sk]) => {
+    const soma = somaComp(C[ck]), alvo = C[sk], qtd = qtdComp(C[ck]);
+    const el = $(id);
+    const bate = soma === alvo;
+    el.className = 'soma ' + (bate ? 'ok' : 'erro');
+    el.innerHTML = '<span>' + (bate ? '✓ ' : '⚠ ') + 'Soma das fichas: <b>' + num(soma) + '</b>' +
+      (bate ? '' : ' &mdash; o stack configurado é ' + num(alvo)) + '</span>' +
+      '<span>' + qtd + ' fichas por jogador</span>';
+  });
+  desenharDemanda();
+  desenharPremios();
+}
+function desenharDemanda(){
+  const linhas = VALORES_FICHA.map(v => {
+    const precisa = (C.compInicial[v]||0)*Math.max(S.entradas,0) + (C.compRebuy[v]||0)*Math.max(S.rebuys,0);
+    const tem = C.fichasDisponiveis[v] || 0;
+    return {v:v, precisa:precisa, tem:tem};
+  });
+  $('demandaFichas').innerHTML = S.entradas === 0
+    ? 'Registre as entradas no painel para ver quantas fichas de cada valor a mesa vai precisar.'
+    : linhas.filter(l => l.precisa > 0).map(l => '<b>' + l.precisa + '</b> fichas de ' + l.v).join(' &nbsp;·&nbsp; ');
+  const faltando = linhas.filter(l => l.precisa > l.tem);
+  $('avisoFichas').innerHTML = faltando.length
+    ? 'Pode faltar ficha: ' + faltando.map(l => l.precisa + ' de ' + l.v + ' (a maleta tem ' + l.tem + ')').join('; ') +
+      '. Dá para resolver trocando parte do stack por fichas maiores.'
+    : '';
+}
+function desenharPremios(){
+  const pr = premiacao();
+  const lista = $('listaPremios');
+  if(!pr.length){
+    lista.innerHTML = '<p class="dica" style="margin:0">Registre as entradas e o buy-in para ver a divisão.</p>';
+    return;
+  }
+  const ord = ['1º lugar','2º lugar','3º lugar','4º lugar','5º lugar'];
+  lista.innerHTML = pr.map((v,i) =>
+    '<div class="premio"><span class="pos">' + (ord[i] || (i+1)+'º lugar') + '</span>' +
+    '<span class="val">' + moeda(v) + '</span></div>').join('') +
+    '<div class="premio" style="background:none;border-style:dashed"><span class="pos">Total</span>' +
+    '<span class="val">' + moeda(premioTotal()) + '</span></div>';
+}
+
+/* ---------------- ligações de interface ---------------- */
+function abrir(id){
+  $(id).classList.add('aberto');
+  if(id === 'modalEstrutura') desenharEstrutura();
+  if(id === 'modalConfig'){ preencherConfig(); desenharFichas(); }
+}
+function fechar(id){ $(id).classList.remove('aberto'); }
+document.querySelectorAll('[data-fechar]').forEach(b => {
+  b.onclick = () => b.closest('.fundo').classList.remove('aberto');
+});
+document.querySelectorAll('.fundo').forEach(f => {
+  f.addEventListener('mousedown', ev => { if(ev.target === f) f.classList.remove('aberto'); });
+});
+
+function preencherConfig(){
+  $('cfgStack').value = C.stackInicial;
+  $('cfgStackRebuy').value = C.stackRebuy;
+  $('cfgBuyin').value = C.buyin;
+  $('cfgRebuy').value = C.rebuy;
+  $('cfgRebuyAte').value = C.rebuyAteNivel;
+  $('cfgAlerta').value = C.alertaSeg;
+}
+[['cfgStack','stackInicial',1],['cfgStackRebuy','stackRebuy',1],['cfgBuyin','buyin',0],
+ ['cfgRebuy','rebuy',0],['cfgRebuyAte','rebuyAteNivel',0],['cfgAlerta','alertaSeg',0]].forEach(([id, chave, minimo]) => {
+  $(id).oninput = () => {
+    C[chave] = Math.max(minimo, Math.round(Number($(id).value) || 0));
+    salvar(); atualizarSomas(); desenhar();
+  };
+});
+
+$('tituloTorneio').oninput = () => { C.titulo = $('tituloTorneio').value; salvar(); };
+
+$('btnPlay').onclick = alternarPlay;
+$('btnProximo').onclick = proxima;
+$('btnAnterior').onclick = anterior;
+$('btnMais').onclick = () => ajustar(60000);
+$('btnMenos').onclick = () => ajustar(-60000);
+$('btnEstrutura').onclick = () => abrir('modalEstrutura');
+$('btnConfig').onclick = () => abrir('modalConfig');
+$('caixaPremio').onclick = () => abrir('modalConfig');
+$('btnZerar').onclick = zerar;
+$('addNivel').onclick = () => {
+  const ultimo = [].concat(E).reverse().find(e => e.tipo === 'nivel');
+  E.push({tipo:'nivel', sb:(ultimo?ultimo.sb*2:5), bb:(ultimo?ultimo.bb*2:10), ante:0, min:(ultimo?ultimo.min:15)});
+  salvar(); desenharEstrutura(); desenhar();
+};
+$('addIntervalo').onclick = () => {
+  E.push({tipo:'intervalo', min:10, nota:'Intervalo'});
+  salvar(); desenharEstrutura(); desenhar();
+};
+$('restaurarEstrutura').onclick = () => {
+  if(!confirm('Restaurar a estrutura padrão de 15 níveis? As suas alterações serão perdidas.')) return;
+  E = estruturaPadrao();
+  if(S.indice >= E.length) S.indice = E.length-1;
+  if(!S.rodando) S.restanteMs = duracaoMs(S.indice);
+  salvar(); desenharEstrutura(); desenhar();
+  aviso('Estrutura padrão restaurada');
+};
+
+function passo(chave, d, minimo){
+  S[chave] = Math.max(minimo, S[chave] + d);
+  salvar(); desenhar(); atualizarSomas();
+}
+$('jogMais').onclick = () => passo('jogadores', 1, 0);
+$('jogMenos').onclick = () => passo('jogadores', -1, 0);
+$('entMais').onclick = () => { passo('entradas', 1, 0); if(S.jogadores < S.entradas) passo('jogadores', 1, 0); };
+$('entMenos').onclick = () => passo('entradas', -1, 0);
+$('rebMais').onclick = () => {
+  if(!rebuyAberto() && !confirm('O rebuy já está encerrado. Registrar mesmo assim?')) return;
+  passo('rebuys', 1, 0);
+  aviso('Rebuy registrado — ' + num(C.stackRebuy) + ' fichas');
+};
+$('rebMenos').onclick = () => passo('rebuys', -1, 0);
+
+$('btnSom').onclick = () => {
+  C.som = !C.som;
+  if(C.som){ destrancarAudio(); beep(880,0,.12,.2); }
+  salvar(); desenhar();
+  aviso(C.som ? 'Som ligado' : 'Som desligado');
+};
+$('btnTela').onclick = telaCheia;
+function telaCheia(){
+  try{
+    if(!document.fullscreenElement) document.documentElement.requestFullscreen();
+    else document.exitFullscreen();
+  }catch(e){ aviso('Tela cheia indisponível neste navegador'); }
+}
+
+document.addEventListener('keydown', ev => {
+  const alvo = ev.target;
+  if(alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'SELECT' || alvo.tagName === 'TEXTAREA')) return;
+  const aberto = document.querySelector('.fundo.aberto');
+  if(ev.key === 'Escape' && aberto){ aberto.classList.remove('aberto'); return; }
+  switch(ev.key){
+    case ' ': case 'Spacebar': ev.preventDefault(); alternarPlay(); break;
+    case 'ArrowRight': ev.preventDefault(); proxima(); break;
+    case 'ArrowLeft': ev.preventDefault(); anterior(); break;
+    case 'r': case 'R': $('rebMais').click(); break;
+    case 'e': case 'E': if(S.jogadores > 0){ passo('jogadores', -1, 0); aviso('Jogador eliminado — restam ' + S.jogadores); } break;
+    case 's': case 'S': $('btnSom').click(); break;
+    case 'f': case 'F': telaCheia(); break;
+  }
+});
+
+window.addEventListener('beforeunload', salvar);
+
+/* ---------------- arranque ---------------- */
+carregar();
+$('tituloTorneio').value = C.titulo || 'Torneio da Casa';
+if(S.restanteMs === null && !S.rodando) S.restanteMs = duracaoMs(S.indice);
+ultimoIndiceSoado = S.indice;
+if(S.rodando) pedirWakeLock();
+tick();
+setInterval(tick, 200);
+document.addEventListener('click', destrancarAudio, {once:true});
+
+})();
+</script>
+</body>
+</html>

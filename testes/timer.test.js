@@ -1,0 +1,158 @@
+/* Testes de navegador do relógio de torneio.
+   Rodar com:  npm i -D playwright && node testes/timer.test.js            */
+const { chromium } = require('playwright');
+const path = require('node:path').join(__dirname, '..', 'index.html');
+
+const ok = [], bad = [];
+function check(nome, real, esperado) {
+  const passou = String(real) === String(esperado);
+  (passou ? ok : bad).push(`${passou ? 'OK  ' : 'FALHA'} ${nome}: ${real}${passou ? '' : ' (esperado ' + esperado + ')'}`);
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const erros = [];
+  page.on('pageerror', e => erros.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error') erros.push('console: ' + m.text()); });
+
+  // pauseAt congela o relogio virtual: sem ele, as acoes do playwright deixam
+  // vazar tempo real e os testes de fronteira ficam instaveis
+  await page.clock.install({ time: new Date('2026-07-28T20:00:00') });
+  await page.clock.pauseAt(new Date('2026-07-28T20:00:00'));
+  await page.goto('file://' + path);
+
+  const T = () => page.textContent('#tempo');
+  const etapa = () => page.textContent('#etapa');
+
+  // --- estado inicial ---
+  check('tempo inicial', await T(), '15:00');
+  check('etapa inicial', (await etapa()).replace(/\s+/g, ' ').trim(), 'Nível 1 de 15');
+  check('small blind', await page.textContent('#sb'), '5');
+  check('big blind', await page.textContent('#bb'), '10');
+  check('selo rebuy', await page.textContent('#txtRebuy'), 'Rebuy aberto até o nível 4');
+  check('botao play', await page.textContent('#btnPlay'), 'Iniciar');
+
+  // --- contagem normal, sem deriva ---
+  await page.click('#btnPlay');
+  check('botao apos iniciar', await page.textContent('#btnPlay'), 'Pausar');
+  await page.clock.runFor(60 * 1000);
+  check('apos 1 min corrido', await T(), '14:00');
+  await page.clock.runFor(13 * 60 * 1000);
+  check('apos 14 min corridos', await T(), '01:00');
+
+  // vira exatamente no fim: nivel 2 deve comecar em 15:00 cheios (zero deriva)
+  await page.clock.runFor(60 * 1000);
+  check('virada -> nivel 2', (await etapa()).replace(/\s+/g, ' ').trim(), 'Nível 2 de 15');
+  check('nivel 2 comeca cheio', await T(), '15:00');
+  check('blind do nivel 2', await page.textContent('#bb'), '20');
+
+  // --- pausa e retomada ---
+  await page.clock.runFor(5 * 60 * 1000);
+  await page.click('#btnPlay');
+  const pausado = await T();
+  await page.clock.runFor(3 * 60 * 1000);           // tempo passa, relogio pausado nao anda
+  check('pausado nao anda', await T(), pausado);
+  check('valor pausado', pausado, '10:00');
+  await page.click('#btnPlay');
+  await page.clock.runFor(10 * 60 * 1000);
+
+  // --- intervalo apos o nivel 4 ---
+  await page.clock.runFor(15 * 60 * 1000 * 2);      // niveis 3 e 4
+  check('chegou no intervalo', (await etapa()).replace(/\s+/g, ' ').trim(), 'Intervalo');
+  check('nota do intervalo visivel', await page.isVisible('#notaIntervalo'), 'true');
+  check('blinds escondidos no intervalo', await page.isVisible('#blinds'), 'false');
+  check('ultima chamada de rebuy', await page.textContent('#txtRebuy'), 'Última chamada de rebuy');
+  check('intervalo dura 10 min', await T(), '10:00');
+
+  // --- recuperacao de tela suspensa: pula varios niveis de uma vez ---
+  await page.clock.fastForward(10 * 60 * 1000 + 15 * 60 * 1000 * 3 + 5 * 60 * 1000);
+  check('recuperou para o nivel 8', (await etapa()).replace(/\s+/g, ' ').trim(), 'Nível 8 de 15');
+  check('resto correto apos suspensao', await T(), '10:00');
+  check('rebuy encerrado', await page.textContent('#txtRebuy'), 'Rebuy encerrado');
+
+  // --- ajuste manual +/- 1 min ---
+  await page.click('#btnMais');
+  check('+1 min', await T(), '11:00');
+  await page.click('#btnMenos');
+  await page.click('#btnMenos');
+  check('-2 min', await T(), '09:00');
+
+  // --- jogadores, rebuys, stack medio e premiacao ---
+  for (let i = 0; i < 8; i++) await page.click('#entMais');   // 8 entradas (e 8 jogadores)
+  for (let i = 0; i < 3; i++) {
+    page.once('dialog', d => d.accept());                     // rebuy fora da janela pede confirmacao
+    await page.click('#rebMais');
+  }
+  check('entradas', await page.textContent('#vEntradas'), '8');
+  check('jogadores', await page.textContent('#vJogadores'), '8');
+  check('rebuys', await page.textContent('#vRebuys'), '3');
+  check('fichas em jogo', await page.textContent('#vFichas'), '5.500');   // (8+3) x 500
+  check('stack medio', await page.textContent('#vStack'), '688');         // 5500/8
+  check('premio total', await page.textContent('#vPremio'), 'R$ 550');    // 11 x 50
+
+  await page.click('#jogMenos');
+  check('stack medio apos eliminacao', await page.textContent('#vStack'), '786');
+
+  // --- premiacao fecha com o total ---
+  await page.click('#btnConfig');
+  await page.waitForSelector('#modalConfig.aberto');
+  const premios = await page.$$eval('#listaPremios .premio .val', els => els.map(e => e.textContent));
+  check('divisao com 8 entradas tem 3 lugares + total', premios.length, 4);
+  const valores = premios.map(v => Number(v.replace(/\D/g, '')));
+  check('soma da premiacao = total', valores.slice(0, 3).reduce((a, b) => a + b, 0), valores[3]);
+  check('soma das fichas do stack inicial', await page.textContent('#somaInicial b'), '500');
+  check('soma das fichas do rebuy', await page.textContent('#somaRebuy b'), '500');
+  check('stack inicial marcado como ok', await page.getAttribute('#somaInicial', 'class'), 'soma ok');
+  check('rebuy marcado como ok', await page.getAttribute('#somaRebuy', 'class'), 'soma ok');
+  await page.keyboard.press('Escape');
+
+  // --- persistencia: recarrega e o relogio continua de onde estava ---
+  const antes = await T();
+  await page.reload();
+  check('sobreviveu ao reload', await T(), antes);
+  check('nivel sobreviveu ao reload', (await etapa()).replace(/\s+/g, ' ').trim(), 'Nível 8 de 15');
+  check('rebuys sobreviveram', await page.textContent('#vRebuys'), '3');
+
+  // relogio segue rodando apos o reload
+  await page.clock.runFor(60 * 1000);
+  check('continua correndo apos reload', await T(), '08:00');
+
+  // --- estrutura: total e edicao ---
+  await page.click('#btnEstrutura');
+  await page.waitForSelector('#modalEstrutura.aberto');
+  const linhas = await page.$$eval('#corpoEstrutura tr', els => els.length);
+  check('linhas na estrutura', linhas, 17);          // 15 niveis + 2 intervalos
+  const resumo = (await page.textContent('#resumoEstrutura')).replace(/\s+/g, ' ');
+  check('resumo tem 15 niveis', /15 níveis/.test(resumo), 'true');
+  check('resumo tem duracao', /3h47min/.test(resumo), 'true');
+  await page.keyboard.press('Escape');
+
+  // --- atalhos de teclado ---
+  await page.keyboard.press('Space');
+  check('espaco pausa', await page.textContent('#btnPlay'), 'Iniciar');
+  await page.keyboard.press('ArrowRight');
+  check('seta direita avanca', (await etapa()).replace(/\s+/g, ' ').trim(), 'Nível 9 de 15');
+  await page.keyboard.press('ArrowLeft');
+  check('seta esquerda volta', (await etapa()).replace(/\s+/g, ' ').trim(), 'Nível 8 de 15');
+  await page.keyboard.press('e');
+  check('tecla E elimina jogador', await page.textContent('#vJogadores'), '6');
+
+  // --- ultimo nivel: nao deve estourar a estrutura ---
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.click('#btnPlay');
+  await page.clock.fastForward(5 * 60 * 60 * 1000);   // 5h: passa do fim
+  check('para no ultimo nivel', (await etapa()).replace(/\s+/g, ' ').trim(), 'Nível 15 de 15');
+  check('blind final', await page.textContent('#bb'), '3.000');
+  check('zera no fim', await T(), '00:00');
+  check('botao mostra fim', await page.textContent('#btnPlay'), 'Fim');
+
+  await browser.close();
+
+  console.log(ok.join('\n'));
+  if (bad.length) { console.log('\n=== FALHAS ===\n' + bad.join('\n')); }
+  if (erros.length) { console.log('\n=== ERROS DE JS ===\n' + erros.join('\n')); }
+  console.log(`\n${ok.length} passaram, ${bad.length} falharam, ${erros.length} erros de js`);
+  process.exit(bad.length || erros.length ? 1 : 0);
+})();
