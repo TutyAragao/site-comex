@@ -151,6 +151,69 @@ function check(nome, real, esperado) {
   check('botao mostra fim', await page.textContent('#btnPlay'), 'Fim');
 
   // ------------------------------------------------------------------
+  // Color-up automatico: a maleta e finita e o blind sobe, entao o
+  // relogio precisa apontar sozinho qual valor sai de circulacao.
+  //
+  // Cada cenario ganha uma pagina propria semeada por addInitScript. Nao da
+  // para "limpar e recarregar" a mesma pagina: o beforeunload salva o estado
+  // em memoria por cima da limpeza, e a proxima carga volta de onde parou.
+  // ------------------------------------------------------------------
+  async function paginaColorUp(config) {
+    const pg = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    pg.on('pageerror', e => erros.push('colorup pageerror: ' + e.message));
+    pg.on('console', m => { if (m.type() === 'error') erros.push('colorup console: ' + m.text()); });
+    await pg.addInitScript(cfg => {
+      localStorage.clear();
+      if (cfg) localStorage.setItem('relogio-torneio-poker-v1', JSON.stringify({ C: cfg }));
+    }, config || null);
+    await pg.clock.install({ time: new Date('2026-07-28T19:00:00') });
+    await pg.clock.pauseAt(new Date('2026-07-28T19:00:00'));
+    await pg.goto('file://' + path);
+    return pg;
+  }
+  const visivel = pg => pg.locator('#alertaColorUp').isVisible();
+  const textoCU = async pg => (await pg.textContent('#colorUpTexto')).replace(/\s+/g, ' ').trim();
+
+  // --- cenario 1: o blind passa por cima da ficha ---
+  const cu1 = await paginaColorUp();
+  check('sem entradas nao ha o que recolher', await visivel(cu1), 'false');
+
+  for (let i = 0; i < 5; i++) await cu1.click('#entMais');   // 5 x 5 fichas de 5
+  check('nivel 1 (5/10): a ficha de 5 ainda vale', await visivel(cu1), 'false');
+
+  await cu1.click('#btnPlay');
+  await cu1.clock.fastForward(70 * 60 * 1000);               // chega ao 50/100
+  check('blind passou de 5: pede color-up', await visivel(cu1), 'true');
+  check('diz quantas estao na mesa', /fichas de 5 .*25 na mesa/.test(await textoCU(cu1)), 'true');
+  check('aponta o motivo', /blind está em 50 e ela virou troco/.test(await textoCU(cu1)), 'true');
+
+  await cu1.click('#colorUpFeito');
+  check('depois de recolher, o aviso some', await visivel(cu1), 'false');
+  await cu1.clock.fastForward(15 * 60 * 1000);
+  check('nao volta a pedir a mesma ficha', await visivel(cu1), 'false');
+
+  await cu1.clock.fastForward(75 * 60 * 1000);
+  check('avisa o proximo valor quando chega a vez', await visivel(cu1), 'true');
+  check('agora e a ficha de 25', /fichas de 25/.test(await textoCU(cu1)), 'true');
+
+  // --- cenario 2: dentro do intervalo, vira instrucao na nota grande ---
+  const cu2 = await paginaColorUp();
+  for (let i = 0; i < 5; i++) await cu2.click('#entMais');
+  await cu2.click('#btnPlay');
+  await cu2.clock.fastForward(60 * 60 * 1000 + 30 * 1000);   // 30s dentro do 1o intervalo
+  const nota = (await cu2.textContent('#notaIntervalo')).replace(/\s+/g, ' ');
+  check('a nota do intervalo ganha o color-up', /Color-up: recolher as fichas de 5/.test(nota), 'true');
+
+  // --- cenario 3: a maleta acaba antes de o blind subir ---
+  const cu3 = await paginaColorUp({ fichasDisponiveis: { 1: 20, 5: 50, 25: 50, 50: 50, 100: 21 } });
+  for (let i = 0; i < 5; i++) await cu3.click('#entMais');   // 5 x 2 = 10 fichas de 100
+  check('maleta ainda cobre o rebuy', await visivel(cu3), 'false');
+  for (let i = 0; i < 2; i++) await cu3.click('#rebMais');   // + 2 x 4 = 18 de 100
+  check('maleta curta pede color-up com o blind ainda baixo', await visivel(cu3), 'true');
+  check('explica que a maleta nao cobre o proximo rebuy',
+        /restam só 3 na maleta/.test(await textoCU(cu3)), 'true');
+
+  // ------------------------------------------------------------------
   // Alarme da virada de blind. Nao da para "ouvir" no teste, entao a
   // instrumentacao conta os osciladores que a pagina manda tocar e
   // registra as vibracoes pedidas.

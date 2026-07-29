@@ -151,8 +151,29 @@
     background:rgba(217,166,60,.09);border:1px solid rgba(217,166,60,.32);
     padding:12px 18px;border-radius:var(--raio);
   }
+  .nota-color-up{
+    display:inline-block;margin-top:8px;font-size:.82em;font-weight:700;color:var(--ambar);
+  }
   .proximo{font-size:clamp(12px,1.6vw,16px);color:var(--txt-dim);letter-spacing:.6px}
   .proximo b{color:var(--ouro-claro);font-weight:700}
+
+  /* aviso de color-up: some sozinho quando não há nada a recolher */
+  .color-up{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;
+    max-width:min(760px,92vw);
+    font-size:clamp(12.5px,1.7vw,15.5px);line-height:1.45;text-align:left;
+    color:var(--txt);
+    background:rgba(240,169,53,.09);border:1px solid rgba(240,169,53,.35);
+    padding:10px 14px;border-radius:var(--raio);
+  }
+  .color-up .txt{flex:1;min-width:200px}
+  .color-up b{color:var(--ambar)}
+  .color-up .btn{padding:7px 12px;font-size:12.5px;flex:none}
+  .ficha-mini{
+    width:26px;height:26px;flex:none;border-radius:50%;
+    border:3px dashed rgba(255,255,255,.5);
+    display:grid;place-items:center;font-size:9.5px;font-weight:800;color:#0b0906;
+  }
 
   /* assinatura da casa, no rodapé da tela do relógio */
   .lema{
@@ -381,6 +402,12 @@
   <div class="intervalo-nota" id="notaIntervalo" hidden></div>
 
   <div class="proximo" id="proximo"></div>
+
+  <div class="color-up" id="alertaColorUp" hidden>
+    <span class="ficha-mini" id="colorUpFicha" aria-hidden="true"></span>
+    <span class="txt" id="colorUpTexto"></span>
+    <button class="btn discreto" id="colorUpFeito">Já recolhemos</button>
+  </div>
 </main>
 
 <div class="lema">
@@ -648,6 +675,9 @@ function estruturaPadrao(){
 }
 
 const VALORES_FICHA = [1,5,25,50,100];
+// quantas fichas de um valor precisam sair para pagar um small blind antes de
+// esse valor ser considerado troco e entrar na fila do color-up
+const FATOR_COLOR_UP = 10;
 const COR_FICHA = {1:'#f2ede2',5:'#c8352f',25:'#d9a63c',50:'#3f6fb5',100:'#1a1a1a'};
 
 function configPadrao(){
@@ -682,7 +712,8 @@ let S = {                           // estado do relógio
   restanteMs:null,                  // usado quando pausado
   jogadores:0,
   entradas:0,
-  rebuys:0
+  rebuys:0,
+  colorUpFeito:[]                   // valores de ficha já recolhidos da mesa
 };
 let ultimoAlerta = null;            // evita repetir o beep de aviso
 let ultimoIndiceSoado = null;
@@ -805,6 +836,7 @@ async function zerar(){
   if(!ok) return;
   S.indice = 0; S.rodando = false; S.fimEm = null; S.restanteMs = duracaoMs(0);
   S.jogadores = 0; S.entradas = 0; S.rebuys = 0;
+  S.colorUpFeito = []; colorUpAnunciado = [];
   ultimoAlerta = null; ultimoIndiceSoado = null;
   soltarWakeLock();
   desenhar(); salvar();
@@ -895,7 +927,11 @@ function toque(freq, inicio, dur, vol, tipo){
 }
 
 function vibrar(padrao){
-  try{ if(navigator.vibrate) navigator.vibrate(padrao); }catch(e){}
+  try{
+    // sem um toque prévio o navegador recusa e ainda reclama no console
+    if(navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    if(navigator.vibrate) navigator.vibrate(padrao);
+  }catch(e){}
 }
 
 /* aviso de "falta pouco": discreto de propósito, para não competir com a virada */
@@ -1002,8 +1038,79 @@ function premiacao(){
   return vals.filter(v => v > 0);
 }
 
+/* ==========================================================================
+   Color-up automático.
+
+   A maleta é finita: cada entrada e cada rebuy tiram fichas dela. Quando um
+   valor acaba — ou quando o blind passa por cima dele e a ficha vira peso
+   morto na mesa — a saída é a mesma: recolher aquele valor no intervalo e
+   devolver as fichas para a maleta. O relógio já tem todos os números para
+   perceber isso sozinho, em vez de deixar a conta para a mesa.
+   ========================================================================== */
+function fichasNaMesa(v){        // já distribuídas: estão com os jogadores
+  if(S.colorUpFeito.indexOf(v) >= 0) return 0;             // recolhidas
+  return (C.compInicial[v]||0)*Math.max(S.entradas,0) + (C.compRebuy[v]||0)*Math.max(S.rebuys,0);
+}
+function restamNaMaleta(v){      // ainda na caixa, disponíveis para pagar rebuy
+  const tem = C.fichasDisponiveis[v] || 0;
+  const distribuidas = (C.compInicial[v]||0)*Math.max(S.entradas,0) +
+                       (C.compRebuy[v]||0)*Math.max(S.rebuys,0);
+  return tem - distribuidas;
+}
+/* devolve os valores que pedem color-up agora, com o porquê de cada um */
+function colorUpSugerido(){
+  const e = etapa(S.indice);
+  const sbAtual = e.tipo === 'intervalo'
+    ? (() => { const i = proximoNivelIndice(S.indice); return i === null ? 0 : etapa(i).sb; })()
+    : (Number(e.sb) || 0);
+  return VALORES_FICHA.map(v => {
+    if(S.colorUpFeito.indexOf(v) >= 0) return null;
+    const naMesa = fichasNaMesa(v);
+    if(naMesa <= 0) return null;                  // não há o que recolher
+    const restam = restamNaMaleta(v);
+    const precisaRebuy = C.compRebuy[v] || 0;
+    // a ficha virou troco: são precisas 10 delas para pagar um small blind.
+    // "valor < small blind" seria cedo demais — a 50/100 mandaria recolher as
+    // de 25, que ainda montam o blind em duas. O fator 10 reproduz exatamente
+    // os dois color-ups que a estrutura padrão da casa já traz escritos.
+    if(sbAtual > 0 && v * FATOR_COLOR_UP <= sbAtual){
+      return {valor:v, naMesa:naMesa, restam:restam,
+              motivo:'o blind está em ' + num(sbAtual) + ' e ela virou troco'};
+    }
+    // a maleta não cobre o próximo rebuy nesse valor
+    if(precisaRebuy > 0 && restam < precisaRebuy && rebuyAberto()){
+      return {valor:v, naMesa:naMesa, restam:restam,
+              motivo:restam <= 0 ? 'a maleta zerou esse valor'
+                                 : 'restam só ' + restam + ' na maleta e cada rebuy leva ' + precisaRebuy};
+    }
+    return null;
+  }).filter(Boolean);
+}
+/* avisa uma vez por valor: o aviso fica na tela, mas o toque não se repete */
+let colorUpAnunciado = [];
+function anunciarColorUp(lista){
+  lista.forEach(c => {
+    if(colorUpAnunciado.indexOf(c.valor) >= 0) return;
+    colorUpAnunciado.push(c.valor);
+    aviso('Hora do color-up: fichas de ' + num(c.valor));
+    if(C.som){ destrancarAudio(); toque(523, 0, .3, .34); toque(392, .3, .42, .34); }
+    vibrar([160, 120, 160]);
+  });
+}
+function textoColorUp(lista){
+  return lista.map(c =>
+    'recolher as fichas de <b>' + num(c.valor) + '</b> (' + c.naMesa + ' na mesa &mdash; ' + c.motivo + ')'
+  ).join(' e ');
+}
+
 /* ---------------- desenho ---------------- */
 const $ = id => document.getElementById(id);
+// a nota do intervalo é digitada pela mesa e entra em innerHTML junto com o
+// color-up; sem escapar, um "<" no texto quebraria o resto da linha
+function escapar(t){
+  return String(t).replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+}
 const elTempo = $('tempo'), elBarra = $('barra');
 
 function desenhar(){
@@ -1022,11 +1129,14 @@ function desenhar(){
   document.title = mmss(rest) + ' — ' + (intervalo ? 'Intervalo' : (e.sb + '/' + e.bb));
 
   // etapa / blinds
+  const colorUp = colorUpSugerido();
   if(intervalo){
     $('etapa').innerHTML = '<b>Intervalo</b>';
     $('blinds').hidden = true;
     $('notaIntervalo').hidden = false;
-    $('notaIntervalo').textContent = e.nota || 'Intervalo';
+    // no intervalo a instrução de color-up vira parte da nota, em letra grande
+    $('notaIntervalo').innerHTML = (e.nota ? escapar(e.nota) : 'Intervalo') +
+      (colorUp.length ? '<br><span class="nota-color-up">Color-up: ' + textoColorUp(colorUp) + '</span>' : '');
   }else{
     $('etapa').innerHTML = 'Nível <b>' + numeroDoNivel(S.indice) + '</b> de ' + totalNiveis();
     $('blinds').hidden = false;
@@ -1044,6 +1154,22 @@ function desenhar(){
     ? 'A seguir: <b>' + (prox.tipo === 'intervalo' ? 'Intervalo (' + prox.min + ' min)'
         : num(prox.sb) + ' / ' + num(prox.bb) + (Number(prox.ante)>0 ? ' (ante ' + num(prox.ante) + ')' : '')) + '</b>'
     : '<b>Último nível da estrutura</b>';
+
+  // aviso de color-up
+  const faixa = $('alertaColorUp');
+  faixa.hidden = colorUp.length === 0;
+  if(colorUp.length){
+    const c = colorUp[0];                       // um por vez: dois pedidos viram ruído
+    const ficha = $('colorUpFicha');
+    ficha.style.background = COR_FICHA[c.valor] || '#999';
+    ficha.textContent = c.valor;
+    const quando = intervalo ? 'Aproveite o intervalo e recolha' : 'No próximo intervalo, recolham';
+    $('colorUpTexto').innerHTML = quando + ' as fichas de <b>' + num(c.valor) + '</b> &mdash; ' +
+      c.naMesa + ' na mesa, ' + c.motivo + '.' +
+      (colorUp.length > 1 ? ' (e mais ' + (colorUp.length-1) + ' valor' +
+        (colorUp.length > 2 ? 'es' : '') + ' na fila)' : '');
+  }
+  anunciarColorUp(colorUp);
 
   // selos
   $('seloTempo').textContent = hhmmss(tempoDeJogoMs());
@@ -1265,7 +1391,10 @@ function desenharDemanda(){
   });
   $('demandaFichas').innerHTML = S.entradas === 0
     ? 'Registre as entradas no painel para ver quantas fichas de cada valor a mesa vai precisar.'
-    : linhas.filter(l => l.precisa > 0).map(l => '<b>' + l.precisa + '</b> fichas de ' + l.v).join(' &nbsp;·&nbsp; ');
+    : linhas.filter(l => l.precisa > 0).map(l =>
+        '<b>' + l.precisa + '</b> de ' + l.v +
+        ' <span style="opacity:.7">(restam ' + (l.tem - l.precisa) + ' na maleta)</span>'
+      ).join(' &nbsp;·&nbsp; ');
   const faltando = linhas.filter(l => l.precisa > l.tem);
   $('avisoFichas').innerHTML = faltando.length
     ? 'Pode faltar ficha: ' + faltando.map(l => l.precisa + ' de ' + l.v + ' (a maleta tem ' + l.tem + ')').join('; ') +
@@ -1378,6 +1507,19 @@ $('btnEstrutura').onclick = () => abrir('modalEstrutura');
 $('btnConfig').onclick = () => abrir('modalConfig');
 $('caixaPremio').onclick = () => abrir('modalConfig');
 $('btnZerar').onclick = zerar;
+$('colorUpFeito').onclick = () => {
+  const lista = colorUpSugerido();
+  if(!lista.length) return;
+  const v = lista[0].valor;
+  S.colorUpFeito.push(v);
+  // recolhida a ficha, ela sai do rebuy: o próximo é pago só com o que ainda roda
+  const saiuDoRebuy = (C.compRebuy[v] || 0) > 0;
+  C.compRebuy[v] = 0;
+  salvar(); desenhar(); atualizarSomas();
+  aviso(saiuDoRebuy && somaComp(C.compRebuy) !== C.stackRebuy
+    ? 'Fichas de ' + num(v) + ' recolhidas — refaça a composição do rebuy em Fichas & prêmios'
+    : 'Fichas de ' + num(v) + ' recolhidas — fora do jogo a partir de agora');
+};
 $('addNivel').onclick = () => {
   const ultimo = [].concat(E).reverse().find(e => e.tipo === 'nivel');
   E.push({tipo:'nivel', sb:(ultimo?ultimo.sb*2:5), bb:(ultimo?ultimo.bb*2:10), ante:0, min:(ultimo?ultimo.min:15)});

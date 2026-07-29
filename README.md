@@ -68,6 +68,28 @@ Tudo isso é editável na tela (**Estrutura**): minutos, blinds, ante, ordem das
 etapas e o texto de cada intervalo. Dá para calibrar depois da primeira noite —
 a estrutura fica salva.
 
+## Color-up automático
+
+A maleta é finita: cada entrada e cada rebuy tiram fichas dela. O relógio
+acompanha isso sozinho e avisa na tela quando um valor precisa sair de
+circulação — com o número de fichas que estão na mesa e o motivo:
+
+> *No próximo intervalo, recolham as fichas de **5** — 25 na mesa, o blind está
+> em 50 e ela virou troco.*
+
+São dois gatilhos independentes:
+
+- **a ficha virou troco**: quando são precisas 10 delas para pagar um small
+  blind. Não é "valor menor que o blind" — a 50/100 isso mandaria recolher as
+  de 25, que ainda montam o blind em duas. Com o fator 10, o alerta cai
+  exatamente nos dois color-ups que a estrutura padrão já traz escritos;
+- **a maleta não cobre o próximo rebuy**: quando o que sobrou na caixa é menos
+  do que um rebuy leva daquele valor. Esse dispara mesmo com o blind baixo.
+
+Dentro do intervalo a instrução entra na nota grande, junto do texto da etapa.
+O botão **Já recolhemos** tira o aviso e põe aquele valor fora do jogo — os
+rebuys seguintes passam a ser pagos só com o que ainda roda na mesa.
+
 ## Os valores da casa
 
 Já vêm preenchidos com o que está na arte do River Club: buy-in **R$ 10**,
@@ -109,8 +131,9 @@ de cada nível no anterior, sem perder um milissegundo no caminho.
 Os testes de navegador (Playwright) cobrem a virada de nível sem deriva, a
 recuperação depois da tela suspensa, a persistência num reload no meio do
 torneio, os intervalos, a janela de rebuy, o stack médio, a premiação, o alarme
-da virada (contando os osciladores que a página dispara) e a confirmação própria
-rodando dentro de um iframe com sandbox, que é como a página fica publicada:
+da virada (contando os osciladores que a página dispara), os dois gatilhos do
+color-up e a confirmação própria rodando dentro de um iframe com sandbox, que é
+como a página fica publicada:
 
 ```sh
 npm i -D playwright && node testes/timer.test.js
