@@ -1,7 +1,5 @@
 # River Club Poker — Relógio de Torneio
 
-♠ ♥ *A mesa é nossa.* ♦ ♣
-
 Um arquivo só (`index.html`), sem dependência nenhuma, sem build, sem internet.
 Abra no navegador — celular, notebook ou a TV da sala — e está funcionando.
 
